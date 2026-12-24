@@ -1,6 +1,7 @@
-import { generateText, stepCountIs, tool } from "ai";
+import { generateText, stepCountIs, tool, type LanguageModelUsage } from "ai";
 import { z } from "zod";
 
+import { breakdownStepUsage } from "../../billing";
 import { resolveModel } from "../../models/resolve";
 import {
   jsonObject,
@@ -14,7 +15,7 @@ import { WORKFLOW_DOCUMENT_BUILDER_PROMPT } from "../../system-prompt";
 import { summarizeZodIssues } from "../_shared/zod-errors";
 
 import { MAX_BUILDER_ATTEMPTS, MAX_BUILDER_STEPS, MAX_TITLE_LENGTH } from "./constants";
-import type { BuilderState, WorkflowCommitProgressEmitter } from "./types";
+import type { BuilderState, WorkflowCommitDeps, WorkflowCommitProgressEmitter } from "./types";
 import type { WorkflowKind } from "./constants";
 
 const narration = z
@@ -247,8 +248,23 @@ function assembleDocument(
   };
 }
 
+function addUsage(
+  total: LanguageModelUsage | undefined,
+  step: LanguageModelUsage,
+): LanguageModelUsage {
+  if (!total) return step;
+  return {
+    ...total,
+    inputTokens: (total.inputTokens ?? 0) + (step.inputTokens ?? 0),
+    outputTokens: (total.outputTokens ?? 0) + (step.outputTokens ?? 0),
+    totalTokens: (total.totalTokens ?? 0) + (step.totalTokens ?? 0),
+    cachedInputTokens: (total.cachedInputTokens ?? 0) + (step.cachedInputTokens ?? 0),
+  };
+}
+
 export interface BuildWorkflowOptions {
   readonly existingDocument?: WorkflowDocumentInput | null;
+  readonly onUsage?: WorkflowCommitDeps["onUsage"];
 }
 
 export async function buildWorkflowDocument(
@@ -275,6 +291,7 @@ export async function buildWorkflowDocument(
       ? `\n\nYour previous attempt produced an invalid workflow. The validator reported:\n${priorErrors}\n\nBuild it again from scratch and resolve every issue. Keep the same intent.`
       : "";
 
+    let attemptUsage: LanguageModelUsage | undefined;
     try {
       await generateText({
         model: resolveModel(modelId),
@@ -283,6 +300,10 @@ export async function buildWorkflowDocument(
         tools: makeBuilderTools(state, onProgress),
         temperature: 0,
         stopWhen: stepCountIs(MAX_BUILDER_STEPS),
+        // Collected per step so an attempt that throws partway is still billed.
+        onStepFinish: ({ usage }) => {
+          attemptUsage = addUsage(attemptUsage, usage);
+        },
       });
     } catch (err) {
       lastError = new Error(
@@ -292,6 +313,13 @@ export async function buildWorkflowDocument(
       );
       priorErrors = lastError.message;
       continue;
+    } finally {
+      // Billed once per attempt: cents and credits are rounded to whole
+      // numbers, so a single step on a cheap model would round to zero.
+      const breakdown = breakdownStepUsage(attemptUsage, modelId);
+      if (breakdown.entries.length > 0) {
+        await options?.onUsage?.({ model: modelId, breakdown });
+      }
     }
 
     if (!state.meta) {

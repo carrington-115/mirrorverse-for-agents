@@ -100,6 +100,7 @@ export async function runMirrorpilot(deps: RunMirrorpilotDeps): Promise<Response
           builderModel: deps.builderModel,
           isModelAllowed: deps.isModelAllowed,
           onProgress: emitProgress,
+          onUsage: deps.onUsage,
         }),
         ...deps.additionalTools,
       };
