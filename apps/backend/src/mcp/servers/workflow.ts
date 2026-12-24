@@ -11,6 +11,7 @@ import {
   countWorkflows,
   getActiveSubscription,
 } from "../../features/billing/repo";
+import { assertDocumentModelsAllowed } from "../../features/billing/model-access";
 import type { FirstPartyServer } from "../server-host";
 
 const { workflows, workflowVersions } = schema;
@@ -68,6 +69,7 @@ export const workflowServer: FirstPartyServer = {
         },
         ctx,
       ) {
+        await assertDocumentModelsAllowed(ctx.db, ctx.workspaceId, document);
         const versionId = randomUUID();
 
         if (workflowId) {

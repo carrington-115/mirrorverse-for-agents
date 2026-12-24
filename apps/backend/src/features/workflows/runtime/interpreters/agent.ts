@@ -13,6 +13,7 @@ import {
 } from "@mirrorverse/agent";
 
 import { addCreditsUsed, sumCredits } from "../../../billing/credit-counter";
+import { assertModelAllowed } from "../../../billing/model-access";
 import { filterKbIdsByWorkspace } from "../../../knowledge/repo";
 import { searchAcrossKnowledgeBases } from "../../../knowledge/search";
 
@@ -80,6 +81,12 @@ export async function interpretAgent(
       1024,
   };
 
+  // Backstop for workflows saved before a downgrade: every workflow and Slack
+  // run reaches this point.
+  await assertModelAllowed(db, workspaceId, {
+    nodeId: lmNode?.id ?? node.id,
+    modelId: lmParams.model,
+  });
   // Throws on an unregistered id, before any tokens are spent.
   const model = resolveModel(lmParams.model);
   const systemPrompt = params.systemPrompt ?? "You are a helpful assistant.";

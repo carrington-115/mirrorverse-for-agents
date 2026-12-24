@@ -19,6 +19,8 @@ export type {
   ModelProvider,
   ModelTier,
 } from "./models/registry";
+export { isModelAllowed, listNodeModels, replaceDisallowedModels } from "./models/access";
+export type { NodeModel } from "./models/access";
 export { workflowDocumentSchema } from "./schemas/workflow";
 export type {
   WorkflowConnectionInput,

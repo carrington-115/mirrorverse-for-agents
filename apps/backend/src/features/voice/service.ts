@@ -4,6 +4,7 @@ import { centsToCredits } from "@mirrorverse/agent";
 import { env } from "@mirrorverse/env/backend";
 
 import { appError, ErrCode } from "../../lib/errors";
+import { assertDocumentModelsAllowed } from "../billing/model-access";
 
 import { compileToVapiAssistant } from "./compile";
 import {
@@ -178,6 +179,12 @@ export const voiceService = {
     }
     // All voice-agent config lives in params; cast to the typed interface.
     const voiceNode = voiceNodeRaw.params as unknown as VoiceAgentNode;
+
+    await assertDocumentModelsAllowed(
+      ctx.db,
+      ctx.workspaceId,
+      version.document,
+    );
 
     const webhookUrl = `${env.BACKEND_URL}/api/voice/webhook`;
     const payload = compileToVapiAssistant(

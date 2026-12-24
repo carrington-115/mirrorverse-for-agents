@@ -14,7 +14,11 @@ vi.mock("../../../knowledge/search", () => ({
   searchAcrossKnowledgeBases: vi.fn(),
 }));
 
-const { generateText } = vi.hoisted(() => ({ generateText: vi.fn() }));
+const { generateText, getActiveSubscription } = vi.hoisted(() => ({
+  generateText: vi.fn(),
+  getActiveSubscription: vi.fn(),
+}));
+vi.mock("../../../billing/repo", () => ({ getActiveSubscription }));
 vi.mock("ai", async (importOriginal) => ({
   ...(await importOriginal<typeof import("ai")>()),
   generateText,
@@ -119,6 +123,19 @@ describe("findSlotNode", () => {
 });
 
 describe("interpretAgent model resolution", () => {
+  beforeEach(() =>
+    getActiveSubscription.mockResolvedValue({ plan: { id: "pro" } }),
+  );
+
+  it("refuses a pro model on the free plan without calling it", async () => {
+    generateText.mockClear();
+    getActiveSubscription.mockResolvedValue({ plan: { id: "free" } });
+    await expect(run({ model: "claude-opus-4-7" })).rejects.toThrow(
+      /not available on the free plan/,
+    );
+    expect(generateText).not.toHaveBeenCalled();
+  });
+
   const agent = node("agent_1", "ai.agent");
 
   function run(lmParams?: WorkflowNode["params"]) {

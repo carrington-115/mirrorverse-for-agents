@@ -3,8 +3,7 @@ import {
   DEFAULT_CHAT_LIMITS,
   describeChatLimitBreach,
   generateChatTitle,
-  MODEL_DEFAULTS,
-  isProOnlyModel,
+  isModelAllowed,
   isSupportedModel,
   runMirrorpilot,
   type ChatLimits,
@@ -47,6 +46,7 @@ import {
   checkCreditQuota,
   QuotaExceededError,
 } from "../features/billing/enforcement";
+import { modelNotAllowedMessage } from "../features/billing/model-access";
 import {
   firstUserText,
   lifecycleToChatEventPayload,
@@ -60,6 +60,7 @@ import {
   markChatFailed,
   setChatTitleIfEmpty,
 } from "../features/chats/repo";
+import { selectChatRunModels } from "../features/chats/run-models";
 import { chatsService } from "../features/chats/service";
 import {
   isComposioConfigured,
@@ -446,19 +447,22 @@ export async function POST(req: Request): Promise<Response> {
   };
 
   // Pro-only models are rejected server-side; the picker's "Pro" badge is UI only.
-  const isFreePlan = (activeSubscription?.plan.id ?? "free") === "free";
-  const requestedBuilder =
-    typeof body.builderModel === "string" ? body.builderModel : undefined;
-  if (
-    isFreePlan &&
-    ((requestedModel && isProOnlyModel(requestedModel)) ||
-      (requestedBuilder && isProOnlyModel(requestedBuilder)))
-  ) {
+  const planId = activeSubscription?.plan.id;
+  const runModels = selectChatRunModels({
+    requestedModel,
+    requestedBuilderModel:
+      typeof body.builderModel === "string" ? body.builderModel : undefined,
+    storedModel: chat.model,
+    planId,
+  });
+  if (!runModels.ok) {
     return jsonError(
       403,
-      "This model is available on paid plans. Upgrade to use it.",
+      modelNotAllowedMessage(runModels.blockedModel),
+      ErrCode.ModelNotAllowed,
     );
   }
+  const { model: modelForRun, builderModel } = runModels;
 
   const breach = await chatsService.checkAdmission(
     { db, userId: user.id },
@@ -543,18 +547,6 @@ export async function POST(req: Request): Promise<Response> {
   }
 
   const runId = randomUUID();
-  const modelForRun =
-    requestedModel ??
-    (isSupportedModel(chat.model) ? chat.model : MODEL_DEFAULTS.chat);
-  const requestedBuilderModel =
-    typeof body.builderModel === "string" && isSupportedModel(body.builderModel)
-      ? body.builderModel
-      : undefined;
-  // Default the builder to whatever model the user picked for the chat, so
-  // their pick actually controls cost. We previously fell back to a hardcoded
-  // Anthropic Sonnet, which billed users on a different provider than they
-  // selected.
-  const builderModel = requestedBuilderModel ?? modelForRun;
   let stepIndex = 0;
 
   const ragDocumentIds = resolveRagDocumentIds(body);
@@ -670,6 +662,7 @@ export async function POST(req: Request): Promise<Response> {
     messages: body.messages,
     model: modelForRun,
     builderModel,
+    isModelAllowed: (modelId) => isModelAllowed(modelId, planId),
     systemPromptSuffix,
     onLifecycleEvent: async (event) => {
       await safeAppendChatEvent({

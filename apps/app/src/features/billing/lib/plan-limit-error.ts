@@ -3,7 +3,11 @@ import { toast } from "sonner";
 
 import { ApiError } from "@/lib/http/errors";
 
-export const PLAN_LIMIT_CODES = new Set(["QUOTA_EXCEEDED", "PLAN_LIMIT_REACHED"]);
+export const PLAN_LIMIT_CODES = new Set([
+  "QUOTA_EXCEEDED",
+  "PLAN_LIMIT_REACHED",
+  "MODEL_NOT_ALLOWED",
+]);
 
 // Returns the human-readable message if `error` represents a plan-limit
 // error (tRPC FORBIDDEN/TOO_MANY_REQUESTS with appCode, or a REST ApiError

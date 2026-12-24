@@ -37,6 +37,8 @@ export interface RunMirrorpilotDeps {
   readonly messages: UIMessage[];
   readonly model?: string;
   readonly builderModel?: string;
+  /** Models the workspace's plan includes; the builder swaps out any other. */
+  readonly isModelAllowed?: (modelId: string) => boolean;
   readonly maxSteps?: number;
   readonly maxTokens?: number;
   readonly additionalTools?: Record<string, Tool>;
