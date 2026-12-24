@@ -340,6 +340,11 @@ export function RunsSettingsShell() {
                     )}
                     <span className="font-mono">{runDetail.run.id.slice(0, 12)}&hellip;</span>
                   </div>
+                  {runDetail.run.error && (
+                    <p className="mt-2 text-sm text-red-600 dark:text-red-400">
+                      {runDetail.run.error.message}
+                    </p>
+                  )}
                 </CardContent>
               </Card>
 

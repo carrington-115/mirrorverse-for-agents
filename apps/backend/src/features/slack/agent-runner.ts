@@ -5,8 +5,13 @@ import { interpretAgent } from "../workflows/runtime/interpreters/agent";
 import { serializeError } from "../workflows/runtime/step-writer";
 import * as repo from "../workflows/repo";
 import { checkRunLimit, recordRunStarted } from "../billing/run-limits";
+import { checkRunQuota } from "../billing/run-quota";
 
 const { workflowRuns } = schema;
+
+// Posted to a Slack channel, so it leaves out the workspace's billing state.
+const QUOTA_REPLY =
+  "I can't respond right now. Please contact the owner of this Mirrorverse workspace.";
 
 // Generic / workflow-agnostic: answers using whichever workflow is currently
 // flagged via `respondsToSlackMentions`. Returns null if no workflow is
@@ -26,6 +31,8 @@ export async function runSlackAgent(
   const runLimit = await checkRunLimit(db, workspaceId);
   if (!runLimit.ok) return runLimit.message;
 
+  const quotaError = await checkRunQuota(db, workspaceId);
+
   const startedAt = new Date();
   const [run] = await db
     .insert(workflowRuns)
@@ -33,17 +40,21 @@ export async function runSlackAgent(
       workspaceId,
       workflowId,
       workflowVersionId,
-      status: "running",
+      status: quotaError ? "failed" : "running",
       triggerNodeId: agentNode.id,
       triggerKind: "trigger.slack",
       triggerPayload: { text: messageText },
       startedAt,
+      finishedAt: quotaError ? startedAt : null,
+      durationMs: quotaError ? 0 : null,
+      error: quotaError,
       cost: ZERO_COST,
     })
     .returning({ id: workflowRuns.id });
 
   if (!run) return null;
   await recordRunStarted(db, workspaceId);
+  if (quotaError) return QUOTA_REPLY;
 
   const costTracker = new CostTracker();
 
