@@ -58,6 +58,7 @@ import {
   ensureChat,
   insertMessage,
   markChatFailed,
+  setChatModel,
   setChatTitleIfEmpty,
 } from "../features/chats/repo";
 import { selectChatRunModels } from "../features/chats/run-models";
@@ -530,6 +531,22 @@ export async function POST(req: Request): Promise<Response> {
       role: "user",
       contentBlocks: userBlocks,
     });
+  }
+
+  if (requestedModel && requestedModel !== chat.model) {
+    try {
+      await setChatModel(db, {
+        chatId: chat.id,
+        workspaceId,
+        userId: user.id,
+        model: requestedModel,
+      });
+    } catch (err) {
+      console.warn(
+        "[chat] failed to save the chat model, proceeding:",
+        err instanceof Error ? err.message : err,
+      );
+    }
   }
 
   const startingText = firstUserText(userBlocks);

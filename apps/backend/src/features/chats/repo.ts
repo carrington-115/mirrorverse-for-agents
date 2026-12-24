@@ -154,6 +154,28 @@ export async function bumpLastMessageAt(
     .where(eq(chats.id, chatId));
 }
 
+/** Saves the user's model pick so reopening the chat restores it. */
+export async function setChatModel(
+  db: Database,
+  args: {
+    readonly chatId: string;
+    readonly workspaceId: string;
+    readonly userId: string;
+    readonly model: string;
+  },
+) {
+  await db
+    .update(chats)
+    .set({ model: args.model })
+    .where(
+      and(
+        eq(chats.id, args.chatId),
+        eq(chats.workspaceId, args.workspaceId),
+        eq(chats.userId, args.userId),
+      ),
+    );
+}
+
 export async function setChatTitleIfEmpty(
   db: Database,
   chatId: string,
