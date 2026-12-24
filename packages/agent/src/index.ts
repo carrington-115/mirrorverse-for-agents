@@ -1,8 +1,24 @@
 ﻿export { runMirrorpilot } from "./runtime";
 export type { AgentLifecycleEvent, RunMirrorpilotDeps, RunMirrorpilotResult } from "./runtime";
 export { sanitizeToolCallHistory } from "./sanitize-history";
-export { providerForModel, resolveModel } from "./models/resolve";
-export type { ModelProvider } from "./models/resolve";
+export { resolveModel } from "./models/resolve";
+export {
+  MODEL_DEFAULTS,
+  UnknownModelError,
+  findModel,
+  getModel,
+  getModelPrice,
+  isProOnlyModel,
+  isSupportedModel,
+  providerForModel,
+} from "./models/registry";
+export type {
+  ModelEntry,
+  ModelId,
+  ModelPricePerMillionTokens,
+  ModelProvider,
+  ModelTier,
+} from "./models/registry";
 export { workflowDocumentSchema } from "./schemas/workflow";
 export type {
   WorkflowConnectionInput,
@@ -15,15 +31,11 @@ export { generateChatTitle } from "./title";
 export {
   DEFAULT_CHAT_LIMITS,
   MICROCENTS_PER_CREDIT,
-  SUPPORTED_CHAT_MODEL_IDS,
   breakdownStepUsage,
   centsToCredits,
   checkChatLimits,
   describeChatLimitBreach,
   getEmbeddingPricePerMillionTokens,
-  getModelPrice,
-  isProOnlyModel,
-  isSupportedModel,
   microcentsToCents,
   microcentsToCredits,
   tokensToCents,
@@ -33,6 +45,5 @@ export type {
   AgentUsageKind,
   ChatLimitBreach,
   ChatLimits,
-  ModelPricePerMillionTokens,
   StepUsageBreakdown,
 } from "./billing";

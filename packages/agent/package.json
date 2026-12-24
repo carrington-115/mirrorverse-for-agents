@@ -11,13 +11,19 @@
     "./schemas": {
       "types": "./src/schemas/index.ts",
       "default": "./src/schemas/index.ts"
+    },
+    "./models": {
+      "types": "./src/models/registry.ts",
+      "default": "./src/models/registry.ts"
     }
   },
   "scripts": {
     "lint": "eslint . --max-warnings 0",
     "lint:fix": "eslint . --fix",
     "typecheck": "tsc --noEmit",
-    "clean": "rm -rf .turbo node_modules"
+    "test": "vitest run",
+    "test:coverage": "vitest run --coverage",
+    "clean": "rm -rf .turbo node_modules coverage"
   },
   "dependencies": {
     "@ai-sdk/anthropic": "^2.0.36",
@@ -34,7 +40,9 @@
     "@mirrorverse/eslint-config": "workspace:*",
     "@mirrorverse/typescript-config": "workspace:*",
     "@types/node": "^25.5.0",
+    "@vitest/coverage-v8": "^4.1.5",
     "eslint": "^9.0.0",
-    "typescript": "^5.9.3"
+    "typescript": "^5.9.3",
+    "vitest": "^4.1.5"
   }
 }

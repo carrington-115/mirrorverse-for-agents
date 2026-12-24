@@ -1,10 +1,9 @@
-import { anthropic } from "@ai-sdk/anthropic";
 import { generateText } from "ai";
 
-import { DEFAULT_HAIKU_MODEL } from "./models/constants";
+import { MODEL_DEFAULTS } from "./models/registry";
+import { resolveModel } from "./models/resolve";
 
 const LOG_PREFIX = "[title]";
-const TITLE_MODEL = DEFAULT_HAIKU_MODEL;
 const MAX_GENERATED_TITLE_LENGTH = 80;
 const SKIP_SENTINEL = "NONE";
 
@@ -131,7 +130,7 @@ export async function generateChatTitle(userMessage: string): Promise<string | n
 
   try {
     const { text } = await generateText({
-      model: anthropic(TITLE_MODEL),
+      model: resolveModel(MODEL_DEFAULTS.title),
       system: SYSTEM,
       prompt: trimmed,
       maxOutputTokens: 30,

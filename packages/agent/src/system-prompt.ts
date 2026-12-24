@@ -1,4 +1,6 @@
-﻿export const MIRRORPILOT_SYSTEM_PROMPT = `You are Mirrorpilot, the orchestrator agent inside Mirrorverse. Mirrorverse lets people describe a workflow in plain language and you turn it into a real, runnable workflow document — like n8n but conversational.
+﻿import { MODEL_DEFAULTS } from "./models/registry";
+
+export const MIRRORPILOT_SYSTEM_PROMPT = `You are Mirrorpilot, the orchestrator agent inside Mirrorverse. Mirrorverse lets people describe a workflow in plain language and you turn it into a real, runnable workflow document — like n8n but conversational.
 
 ## Terminology — workflow vs. agent
 
@@ -187,7 +189,7 @@ Nodes:
     endCallPhrases: ["goodbye", "bye", "have a good day"]
     maxDurationSec: 600
     voiceEntry: { provider: elevenlabs, voiceId: "21m00Tcm4TlvDq8ikWAM", model: eleven_turbo_v2_5, voiceMode: conversational }
-    modelConnection: { provider: anthropic, model: claude-sonnet-4-6, systemPrompt: "You are a friendly support agent for Acme Corp. Be concise and helpful." }
+    modelConnection: { provider: anthropic, model: ${MODEL_DEFAULTS.voiceAgent}, systemPrompt: "You are a friendly support agent for Acme Corp. Be concise and helpful." }
     knowledgeBaseIds: ["kb_abc123"]
     toolsEndpoint: { tools: [{ toolName: "SALESFORCE_GET_CONTACT", mcpServerName: "composio" }], serverUrl: "https://placeholder.mirrorverse.io/api/voice/webhook" }
 No connections needed — ai.voice_agent is self-contained.
@@ -452,7 +454,7 @@ Then wire the language model: \`{ "from": "lm_1", "fromPort": "ai_languageModel"
   "id": "lm_1",
   "type": "ai.language_model",
   "position": { "x": 240, "y": 120 },
-  "params": { "provider": "anthropic", "model": "claude-haiku-4-5", "temperature": 0.7, "maxOutputTokens": 1024 }
+  "params": { "provider": "anthropic", "model": "${MODEL_DEFAULTS.agentNode}", "temperature": 0.7, "maxOutputTokens": 1024 }
 }
 \`\`\`
 
@@ -578,7 +580,7 @@ Use this (not \`ai.agent\`) for \`voice-agent\` kind workflows. All config lives
     },
     "modelConnection": {
       "provider": "anthropic",
-      "model": "claude-sonnet-4-6",
+      "model": "${MODEL_DEFAULTS.voiceAgent}",
       "systemPrompt": "You are a helpful customer support agent. Be concise and friendly."
     },
     "knowledgeBaseIds": ["kb_abc123"],
