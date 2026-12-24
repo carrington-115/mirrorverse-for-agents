@@ -3,7 +3,6 @@ import type { Database } from "@mirrorverse/db";
 import { appError, ErrCode } from "../../lib/errors";
 import { inngest } from "../inngest/client";
 import { workflowExecuteEvent } from "../inngest/events";
-import { checkRunLimit } from "../billing/run-limits";
 import type { WorkflowKind } from "@mirrorverse/types";
 
 import {
@@ -365,10 +364,6 @@ export const workflowsService = {
     );
     if (!triggerNode)
       throw appError(ErrCode.BadInput, "Workflow has no trigger node");
-
-    const runLimit = await checkRunLimit(ctx.db, ctx.workspaceId);
-    if (!runLimit.ok)
-      throw appError(ErrCode.PlanLimitReached, runLimit.message);
 
     await inngest.send(
       workflowExecuteEvent.create({
