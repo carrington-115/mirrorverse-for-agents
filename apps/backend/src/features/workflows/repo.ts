@@ -282,7 +282,8 @@ export async function setWorkflowStatus(
 ) {
   const [row] = await db
     .update(workflows)
-    .set({ status })
+    // Recalculate the schedule, so runs due during a pause are not caught up.
+    .set({ status, scheduledVersionId: null })
     .where(
       and(eq(workflows.id, workflowId), eq(workflows.workspaceId, workspaceId)),
     )
@@ -303,6 +304,7 @@ export async function markWorkflowDeployed(
       status: "active",
       deployedVersionId: versionId,
       deployedAt: new Date(),
+      scheduledVersionId: null,
     })
     .where(
       and(eq(workflows.id, workflowId), eq(workflows.workspaceId, workspaceId)),

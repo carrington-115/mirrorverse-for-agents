@@ -41,6 +41,19 @@ export const workflows = pgTable(
     currentVersionId: text("current_version_id"),
     deployedVersionId: text("deployed_version_id"),
     deployedAt: timestamp("deployed_at", { withTimezone: true }),
+    /** When the cron trigger fires next. Null without a valid cron trigger. */
+    nextRunAt: timestamp("next_run_at", { withTimezone: true }),
+    /**
+     * The version `next_run_at` was worked out from. The cron dispatcher
+     * recalculates when it differs from `deployed_version_id`, so code that
+     * deploys a version doesn't have to update the schedule itself.
+     */
+    scheduledVersionId: text("scheduled_version_id"),
+    // A stored column rather than an index condition: Postgres can't estimate
+    // how rare the condition is, and would scan the whole table.
+    scheduleStale: boolean("schedule_stale").generatedAlwaysAs(
+      sql`status = 'active' and kind = 'automation' and scheduled_version_id is distinct from deployed_version_id`,
+    ),
     createdBy: text("created_by").notNull(),
     tags: text("tags")
       .array()
@@ -60,6 +73,13 @@ export const workflows = pgTable(
     uniqueIndex("workflows_slack_agent_unique_idx")
       .on(t.respondsToSlackMentions)
       .where(sql`responds_to_slack_mentions = true`),
+    // The cron dispatcher runs these two lookups every minute.
+    index("workflows_cron_due_idx")
+      .on(t.nextRunAt)
+      .where(sql`status = 'active' and next_run_at is not null`),
+    index("workflows_schedule_stale_idx")
+      .on(t.id)
+      .where(sql`schedule_stale`),
     tenantPolicy("workflows"),
   ],
 );

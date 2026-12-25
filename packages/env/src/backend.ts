@@ -50,6 +50,8 @@ export const env = createEnv({
     SLACK_SIGNING_SECRET: z.string().min(1).optional(),
 
     VAULT_ENCRYPTION_KEY: z.string().length(64).optional(),
+    // How late a scheduled workflow may start after a missed dispatch.
+    CRON_CATCH_UP_MINUTES: z.coerce.number().int().min(1).max(60).default(5),
 
     COMPOSIO_API_KEY: z.string().min(1).optional(),
     E2B_API_KEY: z.string().min(1).optional(),
