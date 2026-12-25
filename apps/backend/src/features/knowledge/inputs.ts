@@ -36,7 +36,13 @@ export const ingestDocumentInput = z.discriminatedUnion("sourceType", [
   z.object({
     kbId: z.string().min(1).max(128),
     sourceType: z.literal("url"),
-    url: z.string().url().max(2048),
+    url: z
+      .string()
+      .url()
+      .max(2048)
+      .refine((url) => /^https?:\/\//i.test(url), {
+        message: "Only http and https URLs are supported",
+      }),
     fileName: z.string().max(255).optional(),
   }),
   z.object({

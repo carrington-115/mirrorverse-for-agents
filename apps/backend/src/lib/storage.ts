@@ -2,6 +2,14 @@ import { env } from "@mirrorverse/env/backend";
 
 const STORAGE_BASE = `${env.SUPABASE_URL}/storage/v1`;
 
+/**
+ * Origin of every signed URL returned below. A function because builds import
+ * this module without env vars, and parsing an undefined URL would throw.
+ */
+export function storageOrigin(): string {
+  return new URL(env.SUPABASE_URL).origin;
+}
+
 const serviceHeaders = {
   Authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}`,
   apikey: env.SUPABASE_SERVICE_ROLE_KEY,

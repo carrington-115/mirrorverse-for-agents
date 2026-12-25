@@ -21,6 +21,8 @@ import {
   embedTexts,
 } from "../../knowledge/embed";
 import * as repo from "../../knowledge/repo";
+import { assertPublicUrl, safeFetch } from "../../../lib/safe-fetch";
+import { storageOrigin } from "../../../lib/storage";
 import { inngest } from "../client";
 import { knowledgeIngestEvent } from "../events";
 import { sendFirstKbEmail } from "../../notifications/email";
@@ -39,6 +41,10 @@ const FETCH_TIMEOUT_MS = 12_000;
 // Storage. These are larger, single-source downloads with no fallback, so
 // they get a more generous budget than opportunistic URL scraping.
 const FILE_FETCH_TIMEOUT_MS = 60_000;
+
+// Response size caps, so one source can't exhaust the worker's memory.
+const MAX_PAGE_BYTES = 10 * 1024 * 1024;
+const MAX_FILE_BYTES = 100 * 1024 * 1024;
 
 // Timeout for vision-model OCR calls, which can take much longer than a
 // typical text completion for complex images.
@@ -135,15 +141,19 @@ function extractTextFromHtml(html: string): string {
 const MIN_CONTENT_LENGTH = 100;
 
 // Jina Reader: fast, handles JS-rendered pages including Notion (~1–3s happy path).
+// This sends every ingested URL to a third party (r.jina.ai).
 async function fetchViaJina(url: string): Promise<string | null> {
   try {
-    const jinaUrl = `https://r.jina.ai/${encodeURIComponent(url)}`;
-    const resp = await fetch(jinaUrl, {
-      headers: { Accept: "text/plain" },
-      signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
-    });
+    const resp = await safeFetch(
+      `https://r.jina.ai/${encodeURIComponent(url)}`,
+      {
+        headers: { Accept: "text/plain" },
+        timeoutMs: FETCH_TIMEOUT_MS,
+        maxBytes: MAX_PAGE_BYTES,
+      },
+    );
     if (!resp.ok) return null;
-    const text = (await resp.text()).replace(/\s+/g, " ").trim();
+    const text = resp.body.toString("utf8").replace(/\s+/g, " ").trim();
     return text.length >= MIN_CONTENT_LENGTH ? text : null;
   } catch {
     return null;
@@ -153,20 +163,19 @@ async function fetchViaJina(url: string): Promise<string | null> {
 // Direct fetch + Cheerio: lightweight HTML parser, handles plain-text/CSV directly.
 async function fetchDirect(url: string): Promise<string | null> {
   try {
-    const resp = await fetch(url, {
-      redirect: "follow",
-      signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+    const resp = await safeFetch(url, {
+      timeoutMs: FETCH_TIMEOUT_MS,
+      maxBytes: MAX_PAGE_BYTES,
     });
     if (!resp.ok) return null;
-    const contentType = resp.headers.get("content-type") ?? "";
+    const content = resp.body.toString("utf8");
     if (
-      contentType.startsWith("text/plain") ||
-      contentType.startsWith("text/csv")
+      resp.contentType.startsWith("text/plain") ||
+      resp.contentType.startsWith("text/csv")
     ) {
-      return (await resp.text()).replace(/\s+/g, " ").trim();
+      return content.replace(/\s+/g, " ").trim();
     }
-    const html = await resp.text();
-    return extractTextFromHtml(html);
+    return extractTextFromHtml(content);
   } catch {
     return null;
   }
@@ -179,6 +188,10 @@ async function fetchDirect(url: string): Promise<string | null> {
  */
 async function fetchAndParseUrl(rawUrl: string): Promise<string> {
   const url = normalizeSourceUrl(rawUrl);
+
+  // Checked up front so a blocked URL fails with a clear reason and is never
+  // sent to Jina. safeFetch enforces the same rule on every connection.
+  await assertPublicUrl(url);
 
   // Both fetches start at the same time — total wait = max(jina, direct) not jina+direct.
   const jinaPromise = fetchViaJina(url);
@@ -204,12 +217,8 @@ async function loadPdfParse() {
   return { PDFParse, CanvasFactory };
 }
 
-async function fetchAndParsePdf(storageKeyOrUrl: string): Promise<string> {
-  const resp = await fetch(storageKeyOrUrl, {
-    signal: AbortSignal.timeout(FILE_FETCH_TIMEOUT_MS),
-  });
-  if (!resp.ok) throw new Error(`HTTP ${resp.status} fetching PDF`);
-  const buffer = Buffer.from(await resp.arrayBuffer());
+async function fetchAndParsePdf(url: string): Promise<string> {
+  const buffer = await fetchStoredFile(url);
   const { PDFParse, CanvasFactory } = await loadPdfParse();
   const parser = new PDFParse({ data: buffer, CanvasFactory });
   try {
@@ -228,16 +237,21 @@ const OFFICE_XLSX =
 // Vision model used to OCR/transcribe images into embeddable text.
 const VISION_MODEL = openai(MODEL_DEFAULTS.vision);
 
-async function fetchBuffer(url: string): Promise<Buffer> {
-  const resp = await fetch(url, {
-    signal: AbortSignal.timeout(FILE_FETCH_TIMEOUT_MS),
+/** Download an uploaded file through the Supabase Storage URL we signed for it. */
+async function fetchStoredFile(url: string): Promise<Buffer> {
+  const resp = await safeFetch(url, {
+    timeoutMs: FILE_FETCH_TIMEOUT_MS,
+    maxBytes: MAX_FILE_BYTES,
+    trustedOrigin: storageOrigin(),
   });
   if (!resp.ok) throw new Error(`HTTP ${resp.status} fetching file`);
-  return Buffer.from(await resp.arrayBuffer());
+  return resp.body;
 }
 
 /** OCR + describe an image with a vision model so its contents are searchable. */
 async function transcribeImage(url: string): Promise<string> {
+  // Pass bytes, not the URL: the AI SDK may download URLs itself, unchecked.
+  const image = await fetchStoredFile(url);
   const { text } = await generateText({
     model: VISION_MODEL,
     abortSignal: AbortSignal.timeout(VISION_TIMEOUT_MS),
@@ -249,7 +263,7 @@ async function transcribeImage(url: string): Promise<string> {
             type: "text",
             text: "Transcribe verbatim all text visible in this image, then briefly describe its visual content. Return plain text suitable for search indexing.",
           },
-          { type: "image", image: new URL(url) },
+          { type: "image", image },
         ],
       },
     ],
@@ -293,21 +307,18 @@ async function extractFileText(
   fileName: string,
 ): Promise<string> {
   if (looksLikeText(mediaType, fileName)) {
-    const resp = await fetch(url, {
-      signal: AbortSignal.timeout(FILE_FETCH_TIMEOUT_MS),
-    });
-    if (!resp.ok) throw new Error(`HTTP ${resp.status} fetching file`);
-    return (await resp.text()).replace(/\s+/g, " ").trim();
+    const buffer = await fetchStoredFile(url);
+    return buffer.toString("utf8").replace(/\s+/g, " ").trim();
   }
   if (mediaType === OFFICE_DOCX || /\.docx$/i.test(fileName)) {
-    return parseDocx(await fetchBuffer(url));
+    return parseDocx(await fetchStoredFile(url));
   }
   if (
     mediaType === OFFICE_XLSX ||
     mediaType === "application/vnd.ms-excel" ||
     /\.(xlsx|xls)$/i.test(fileName)
   ) {
-    return parseXlsx(await fetchBuffer(url));
+    return parseXlsx(await fetchStoredFile(url));
   }
   return "";
 }
@@ -337,12 +348,15 @@ export function makeKnowledgeIngestFunction(db: Database): InngestFunction.Any {
       const rawText = await step.run("fetch-and-parse", async () => {
         try {
           if (sourceType === "text") return contentOrUrl;
-          if (sourceType === "url") return fetchAndParseUrl(contentOrUrl);
-          if (sourceType === "image") return transcribeImage(contentOrUrl);
+          // `await` keeps rejections inside this try, so the catch can mark the
+          // document failed.
+          if (sourceType === "url") return await fetchAndParseUrl(contentOrUrl);
+          if (sourceType === "image")
+            return await transcribeImage(contentOrUrl);
           if (sourceType === "file")
-            return extractFileText(contentOrUrl, mediaType, fileName);
-          // pdf: contentOrUrl is a Supabase Storage signed URL or public URL
-          return fetchAndParsePdf(contentOrUrl);
+            return await extractFileText(contentOrUrl, mediaType, fileName);
+          // pdf: contentOrUrl is a Supabase Storage signed URL
+          return await fetchAndParsePdf(contentOrUrl);
         } catch (err) {
           await repo.updateDocumentStatus(db, documentId, "failed", {
             errorMessage: err instanceof Error ? err.message : String(err),
