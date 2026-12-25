@@ -4,6 +4,7 @@ import { z } from "zod";
 import { breakdownStepUsage } from "../../billing";
 import { buildRequestOptions } from "../../models/request-options";
 import { resolveModel } from "../../models/resolve";
+import { inactiveNodeReason, inactiveSlotReason } from "../../schemas/node-support";
 import {
   jsonObject,
   workflowConnection,
@@ -66,6 +67,10 @@ function makeBuilderTools(state: BuilderState, onProgress?: WorkflowCommitProgre
         if (!parsed.success) {
           return { ok: false as const, error: summarizeZodIssues(parsed.error) };
         }
+        const inactive = inactiveNodeReason(parsed.data);
+        if (inactive) {
+          return { ok: false as const, error: `${inactive} Build the workflow without it.` };
+        }
         if (state.nodes.some((n) => n.id === parsed.data.id)) {
           return { ok: false as const, error: `Duplicate node id "${parsed.data.id}".` };
         }
@@ -82,6 +87,11 @@ function makeBuilderTools(state: BuilderState, onProgress?: WorkflowCommitProgre
         const parsed = workflowConnection.safeParse(connection);
         if (!parsed.success) {
           return { ok: false as const, error: summarizeZodIssues(parsed.error) };
+        }
+        const inactive =
+          inactiveSlotReason(parsed.data.fromPort) ?? inactiveSlotReason(parsed.data.toPort);
+        if (inactive) {
+          return { ok: false as const, error: `${inactive} Build the workflow without it.` };
         }
         const ids = new Set(state.nodes.map((n) => n.id));
         if (!ids.has(parsed.data.from)) {

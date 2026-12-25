@@ -234,13 +234,13 @@ export const PALETTE_ENTRIES: readonly PaletteEntry[] = [
     kind: "ai.agent",
     label: "AI agent",
     category: "AI:Agents",
-    description: "LLM agent — connects to model, memory, tools, and retriever slots.",
+    description: "LLM agent — connects to model and retriever slots.",
   },
   {
     kind: "ai.voice_agent",
     label: "Voice agent",
     category: "AI:Agents",
-    description: "Phone / voice agent — all agent slots plus a voice slot for VAPI telephony.",
+    description: "Phone / voice agent — answers or places calls. Set up in one step.",
   },
   {
     kind: "ai.language_model",
@@ -249,22 +249,10 @@ export const PALETTE_ENTRIES: readonly PaletteEntry[] = [
     description: "Configure a model for an agent slot.",
   },
   {
-    kind: "ai.memory",
-    label: "Memory",
-    category: "AI:Subcomponents",
-    description: "Give an agent conversational memory.",
-  },
-  {
     kind: "ai.retriever",
     label: "Knowledge base retriever",
     category: "AI:Subcomponents",
     description: "Wire a KB into an agent&apos;s retriever slot for RAG.",
-  },
-  {
-    kind: "ai.output_parser",
-    label: "Output parser",
-    category: "AI:Subcomponents",
-    description: "Parse and validate an agent&apos;s raw output.",
   },
   {
     kind: "flow.if",

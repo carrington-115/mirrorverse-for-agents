@@ -15,11 +15,13 @@ import { Canvas } from "@mirrorverse/ui/ai-elements/canvas";
 import { Connection } from "@mirrorverse/ui/ai-elements/connection";
 import { Edge } from "@mirrorverse/ui/ai-elements/edge";
 import { Controls } from "@mirrorverse/ui/ai-elements/controls";
+import { inactiveNodeReason } from "@mirrorverse/agent/schemas";
 import { cn } from "@/lib/utils";
 
 import { NodeIcon, type NodeIconHints } from "@/features/workflows/lib/node-icon";
 import {
   getHandlesForKind,
+  isHandleVisible,
   connectionKindFromHandleId,
   edgeTypeForKind,
   edgeColorForKind,
@@ -114,10 +116,16 @@ interface WorkflowNodeData extends Record<string, unknown> {
   readonly hints?: NodeIconHints;
   readonly editable: boolean;
   readonly hasValidationError: boolean;
+  /** Why the runtime ignores or rejects this node, if it does. */
+  readonly inactiveReason: string | null;
+  /** Connection kinds wired into this node. */
+  readonly connectedKinds: ReadonlySet<string>;
 }
 
 function WorkflowNode({ data, selected }: { data: WorkflowNodeData; selected?: boolean }) {
-  const handles = getHandlesForKind(data.nodeType);
+  const handles = getHandlesForKind(data.nodeType).filter((h) =>
+    isHandleVisible(h, data.connectedKinds),
+  );
   const positionMap = {
     Left: Position.Left,
     Right: Position.Right,
@@ -165,6 +173,14 @@ function WorkflowNode({ data, selected }: { data: WorkflowNodeData; selected?: b
           </span>
           <span className="text-[10px] text-muted-foreground">{data.nodeType}</span>
         </div>
+        {data.inactiveReason && (
+          <span
+            title={data.inactiveReason}
+            className="px-1.5 py-0.5 font-medium shrink-0 rounded-full bg-muted text-[9px] text-muted-foreground"
+          >
+            Not active
+          </span>
+        )}
         {data.hasValidationError && (
           <span className="font-medium shrink-0 text-[10px] text-destructive">!</span>
         )}
@@ -293,10 +309,16 @@ export function DocumentCanvas({
             hints: n.hints,
             editable,
             hasValidationError: (validationErrors?.get(n.id)?.length ?? 0) > 0,
+            inactiveReason: inactiveNodeReason(n),
+            connectedKinds: new Set(
+              connections
+                .filter((c) => c.to === n.id)
+                .map((c) => connectionKindFromHandleId(c.toPort)),
+            ),
           } satisfies WorkflowNodeData,
         };
       }),
-    [nodes, editable, selectedNodeId, validationErrors],
+    [nodes, connections, editable, selectedNodeId, validationErrors],
   );
 
   const rfEdges = useMemo<RFEdge[]>(

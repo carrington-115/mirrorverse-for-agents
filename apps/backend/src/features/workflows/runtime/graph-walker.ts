@@ -3,6 +3,7 @@ import type {
   WorkflowDocument,
   WorkflowNode,
 } from "@mirrorverse/types";
+import { inactiveNodeReason } from "@mirrorverse/agent/schemas";
 import type { GetStepTools } from "inngest";
 
 import { inngest } from "../../inngest/client";
@@ -38,7 +39,11 @@ import {
 import { interpretAgent } from "./interpreters/agent";
 import { interpretCode } from "./interpreters/code";
 import { interpretHumanReview } from "./interpreters/human-review";
-import type { ExecutionContext, InterpretResult } from "./interpreters/types";
+import {
+  warningLog,
+  type ExecutionContext,
+  type InterpretResult,
+} from "./interpreters/types";
 import type {
   CostBreakdown,
   RunError,
@@ -256,14 +261,9 @@ async function executeNode(
 
       // Surface any unresolved/unrecognized `{{ }}` template expressions
       // encountered while resolving this node's params.
-      const warningLogs: RunStepLog[] = state
-        .drainWarnings()
-        .map((message) => ({
-          ts: new Date(),
-          level: "warn",
-          message,
-          data: null,
-        }));
+      const warningLogs: RunStepLog[] = state.drainWarnings().map(warningLog);
+      const inactive = inactiveNodeReason(node);
+      if (inactive) warningLogs.push(warningLog(inactive));
 
       // Write success for non-signal results.
       if (

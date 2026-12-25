@@ -283,16 +283,15 @@ function AiBucketContent({
     {
       kind: "ai.agent",
       label: "Normal agent",
-      description: "LLM agent — connect a model, memory, tools, and retriever.",
-      ports: ["input", "output", "model", "memory", "tools", "KB"],
+      description: "LLM agent — connect a model and a knowledge base.",
+      ports: ["input", "output", "model", "KB"],
       icon: Bot,
     },
     {
       kind: "ai.voice_agent",
       label: "Voice agent",
-      description:
-        "Phone / voice agent — all normal agent ports plus a voice slot for VAPI telephony.",
-      ports: ["input", "output", "model", "memory", "tools", "KB", "voice"],
+      description: "Phone / voice agent — model, voice, tools and KB are set in its panel.",
+      ports: ["input", "output"],
       icon: Mic,
     },
   ];

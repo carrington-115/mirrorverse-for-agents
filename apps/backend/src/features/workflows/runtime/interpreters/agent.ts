@@ -12,6 +12,7 @@ import {
   buildRequestOptions,
   resolveModel,
 } from "@mirrorverse/agent";
+import { inactiveSlotReason } from "@mirrorverse/agent/schemas";
 
 import { addCreditsUsed, sumCredits } from "../../../billing/credit-counter";
 import { assertModelAllowed } from "../../../billing/model-access";
@@ -21,7 +22,7 @@ import { searchAcrossKnowledgeBases } from "../../../knowledge/search";
 import { matchesSlotPort } from "../connection-ports";
 import type { CostTracker } from "../cost-tracker";
 import type { RunState } from "../run-state";
-import type { InterpretResult } from "./types";
+import { warningLog, type InterpretResult } from "./types";
 
 const { usageEvents } = schema;
 
@@ -54,6 +55,18 @@ export function findSlotNode(
   );
   if (!conn) return null;
   return doc.nodes.find((n) => n.id === conn.from) ?? null;
+}
+
+/** One message per kind of connection into the agent that the runtime ignores. */
+export function findIgnoredSlots(
+  doc: WorkflowDocument,
+  agentNodeId: string,
+): string[] {
+  const reasons = doc.connections
+    .filter((c) => c.to === agentNodeId)
+    .map((c) => inactiveSlotReason(c.toPort))
+    .filter((reason) => reason !== null);
+  return [...new Set(reasons)];
 }
 
 export async function interpretAgent(
@@ -185,5 +198,6 @@ export async function interpretAgent(
     output: text as JsonValue,
     nextPorts: ["main"],
     cost: stepCost,
+    logs: findIgnoredSlots(doc, node.id).map(warningLog),
   };
 }

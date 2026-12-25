@@ -29,7 +29,7 @@ import { MODEL_DEFAULTS } from "@mirrorverse/agent";
 
 import { CostTracker } from "../cost-tracker";
 import { RunState } from "../run-state";
-import { findSlotNode, interpretAgent } from "./agent";
+import { findIgnoredSlots, findSlotNode, interpretAgent } from "./agent";
 
 function node(id: string, type: string): WorkflowNode {
   return { id, type, position: { x: 0, y: 0 }, params: {} };
@@ -122,6 +122,34 @@ describe("findSlotNode", () => {
   });
 });
 
+describe("findIgnoredSlots", () => {
+  const wire = (from: string, port: string) => ({
+    from,
+    fromPort: port,
+    to: "agent_1",
+    toPort: port,
+  });
+
+  it("warns once per ignored slot and never for a working one", () => {
+    const document = doc(
+      [],
+      [
+        wire("lm_1", "ai_languageModel"),
+        wire("kb_1", "ai_retriever-in"),
+        wire("trigger_1", "main"),
+        wire("mem_1", "ai_memory"),
+        wire("tool_1", "ai_tool-in"),
+        wire("tool_2", "ai_tool"),
+        { ...wire("mem_2", "ai_outputParser"), to: "agent_2" },
+      ],
+    );
+    expect(findIgnoredSlots(document, "agent_1")).toEqual([
+      expect.stringMatching(/memory is ignored/),
+      expect.stringMatching(/tools are ignored/),
+    ]);
+  });
+});
+
 describe("interpretAgent model resolution", () => {
   beforeEach(() =>
     getActiveSubscription.mockResolvedValue({ plan: { id: "pro" } }),
@@ -138,7 +166,7 @@ describe("interpretAgent model resolution", () => {
 
   const agent = node("agent_1", "ai.agent");
 
-  function run(lmParams?: WorkflowNode["params"]) {
+  function run(lmParams?: WorkflowNode["params"], wired?: WorkflowDocument) {
     const lm: WorkflowNode = {
       ...node("lm_1", "ai.language_model"),
       params: lmParams ?? {},
@@ -160,7 +188,7 @@ describe("interpretAgent model resolution", () => {
       agent,
       "hi",
       new RunState(),
-      document,
+      wired ?? document,
       "ws_1",
       "run_1",
       {} as Database,
@@ -191,5 +219,28 @@ describe("interpretAgent model resolution", () => {
       "Unknown model id: gemini-2.0-flash",
     );
     expect(generateText).not.toHaveBeenCalled();
+  });
+
+  it("logs a run warning for an ignored connection", async () => {
+    const memory = node("mem_1", "ai.memory");
+    const wired = doc(
+      [agent, memory],
+      [
+        {
+          from: "mem_1",
+          fromPort: "ai_memory",
+          to: "agent_1",
+          toPort: "ai_memory",
+        },
+      ],
+    );
+    const { logs } = await run(undefined, wired);
+    expect(logs).toEqual([
+      expect.objectContaining({
+        level: "warn",
+        message: expect.stringMatching(/memory is ignored/),
+      }),
+    ]);
+    expect((await run()).logs).toEqual([]);
   });
 });
