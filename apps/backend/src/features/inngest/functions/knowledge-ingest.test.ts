@@ -15,7 +15,9 @@ const {
 }));
 
 vi.mock("@mirrorverse/db", () => ({ schema: {} }));
-vi.mock("@mirrorverse/agent", () => ({}));
+vi.mock("@mirrorverse/agent", () => ({
+  MODEL_DEFAULTS: { vision: "vision-model" },
+}));
 vi.mock("ai", () => ({ generateText }));
 vi.mock("../../../lib/safe-fetch", () => ({ safeFetch, assertPublicUrl }));
 vi.mock("../../../lib/storage", () => ({
