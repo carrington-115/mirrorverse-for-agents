@@ -444,6 +444,15 @@ function CronTriggerForm({
         onChange={(v) => p("timezone", v)}
         placeholder="UTC"
       />
+      <SelectInput
+        label="If the last run is still going"
+        value={str(node.params, "overlapPolicy", "skip")}
+        options={[
+          { value: "skip", label: "Skip this run" },
+          { value: "queue", label: "Start it anyway" },
+        ]}
+        onChange={(v) => p("overlapPolicy", v)}
+      />
     </>
   );
 }
