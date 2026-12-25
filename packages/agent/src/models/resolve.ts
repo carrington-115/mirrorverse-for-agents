@@ -2,19 +2,20 @@ import { anthropic } from "@ai-sdk/anthropic";
 import { openai } from "@ai-sdk/openai";
 import type { LanguageModel } from "ai";
 
-import { providerForModel } from "./registry";
+import { getModel, type ModelEntry } from "./registry";
 
 export function resolveModel(modelId: string): LanguageModel {
-  const provider = providerForModel(modelId);
+  const { provider, openaiApi }: ModelEntry = getModel(modelId);
   switch (provider) {
     case "anthropic":
       return anthropic(modelId);
     case "openai":
-      // Use Chat Completions API instead of the Responses API. The Responses
-      // API ties reasoning items to message items in conversation history, so
-      // replaying history after retry/edit (where we drop the prior assistant
-      // turn) fails with "message provided without its required reasoning
-      // item". Chat Completions has no such pairing constraint.
-      return openai.chat(modelId);
+      // GPT-6 needs the Responses API to use tools while reasoning. That API
+      // ties messages in the history to their reasoning items, so replaying a
+      // retried or edited chat can fail with "message provided without its
+      // required reasoning item". sanitize-history drops the item ids that
+      // cause this. Older models stay on Chat Completions, which has no such
+      // constraint.
+      return openaiApi === "responses" ? openai.responses(modelId) : openai.chat(modelId);
   }
 }

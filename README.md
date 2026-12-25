@@ -78,19 +78,20 @@ Each app documents its variables in its `.env.example`. The backend requires `DA
 
 Run from the repo root.
 
-| Command                                          | What it does                        |
-| ------------------------------------------------ | ----------------------------------- |
-| `pnpm dev`                                       | Start all apps and package watchers |
-| `pnpm dev:app` / `dev:backend` / `dev:marketing` | Start one app                       |
-| `pnpm dev:inngest`                               | Local Inngest dev server            |
-| `pnpm build`                                     | Build every workspace               |
-| `pnpm lint` / `pnpm lint:fix`                    | ESLint                              |
-| `pnpm format` / `pnpm format:check`              | Prettier                            |
-| `pnpm typecheck`                                 | `tsc --noEmit` across the workspace |
-| `pnpm test` / `pnpm test:coverage`               | Unit tests                          |
-| `pnpm e2e`                                       | Cypress end-to-end tests            |
-| `pnpm db:generate` / `db:migrate`                | Generate and run Drizzle migrations |
-| `pnpm db:studio`                                 | Open Drizzle Studio                 |
+| Command                                          | What it does                             |
+| ------------------------------------------------ | ---------------------------------------- |
+| `pnpm dev`                                       | Start all apps and package watchers      |
+| `pnpm dev:app` / `dev:backend` / `dev:marketing` | Start one app                            |
+| `pnpm dev:inngest`                               | Local Inngest dev server                 |
+| `pnpm build`                                     | Build every workspace                    |
+| `pnpm lint` / `pnpm lint:fix`                    | ESLint                                   |
+| `pnpm format` / `pnpm format:check`              | Prettier                                 |
+| `pnpm typecheck`                                 | `tsc --noEmit` across the workspace      |
+| `pnpm test` / `pnpm test:coverage`               | Unit tests                               |
+| `pnpm e2e`                                       | Cypress end-to-end tests                 |
+| `pnpm smoke:models`                              | Test every picker model (paid API calls) |
+| `pnpm db:generate` / `db:migrate`                | Generate and run Drizzle migrations      |
+| `pnpm db:studio`                                 | Open Drizzle Studio                      |
 
 ## Deployment
 

@@ -1,6 +1,7 @@
 ﻿export { runMirrorpilot } from "./runtime";
 export type { AgentLifecycleEvent, RunMirrorpilotDeps, RunMirrorpilotResult } from "./runtime";
 export { sanitizeToolCallHistory } from "./sanitize-history";
+export { buildRequestOptions } from "./models/request-options";
 export { resolveModel } from "./models/resolve";
 export {
   MODEL_DEFAULTS,
