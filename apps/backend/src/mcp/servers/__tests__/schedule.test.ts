@@ -3,6 +3,11 @@ import { describe, expect, it, vi, beforeEach, beforeAll } from "vitest";
 
 import type { WorkflowDocument } from "@mirrorverse/types";
 
+const { getActiveSubscription } = vi.hoisted(() => ({
+  getActiveSubscription: vi.fn(async () => ({ plan: { id: "free" } })),
+}));
+vi.mock("../../../features/billing/repo", () => ({ getActiveSubscription }));
+
 const cronDoc: WorkflowDocument = {
   id: "wf-cron",
   name: "Cron Workflow",
@@ -70,6 +75,32 @@ describe("schedule server", () => {
         await fn(mockDb);
       },
     );
+  });
+
+  it("create_cron refuses to activate a pro model on the free plan", async () => {
+    const { scheduleServer } = await import("../schedule");
+    const document = {
+      ...cronDoc,
+      nodes: [
+        ...cronDoc.nodes,
+        {
+          id: "lm",
+          type: "ai.language_model",
+          position: { x: 0, y: 0 },
+          params: { model: "claude-opus-4-7" },
+        },
+      ],
+    };
+    mockDb.select.mockReturnValue(
+      buildSelectChain([{ id: "v1", versionNumber: 1, document }]),
+    );
+    await expect(
+      scheduleServer.tools.create_cron.handler(
+        { workflowId, expression: "0 9 * * *", timezone: "UTC" },
+        ctx,
+      ),
+    ).rejects.toThrow(/not available on the free plan/);
+    expect(mockDb.transaction).not.toHaveBeenCalled();
   });
 
   it("create_cron updates the trigger node expression", async () => {

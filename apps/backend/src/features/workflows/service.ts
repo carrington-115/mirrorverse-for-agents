@@ -1,6 +1,7 @@
 import type { Database } from "@mirrorverse/db";
 
 import { appError, ErrCode } from "../../lib/errors";
+import { assertDocumentModelsAllowed } from "../billing/model-access";
 import { inngest } from "../inngest/client";
 import { workflowExecuteEvent } from "../inngest/events";
 import type { WorkflowKind } from "@mirrorverse/types";
@@ -93,6 +94,7 @@ async function deploy(
   version: WorkflowVersionRow,
 ) {
   await validateForDeploy(ctx, workflow, version);
+  await assertDocumentModelsAllowed(ctx.db, ctx.workspaceId, version.document);
 
   const webhookNodes = version.document.nodes.filter(
     (n) => n.type === "trigger.webhook",
@@ -262,6 +264,7 @@ export const workflowsService = {
   },
 
   async saveVersion(ctx: WorkspaceCtx, input: SaveWorkflowVersionInput) {
+    await assertDocumentModelsAllowed(ctx.db, ctx.workspaceId, input.document);
     const result = await repo.saveWorkflowVersionForWorkspace(
       ctx.db,
       ctx.workspaceId,
@@ -364,6 +367,11 @@ export const workflowsService = {
     );
     if (!triggerNode)
       throw appError(ErrCode.BadInput, "Workflow has no trigger node");
+    await assertDocumentModelsAllowed(
+      ctx.db,
+      ctx.workspaceId,
+      version.document,
+    );
 
     await inngest.send(
       workflowExecuteEvent.create({

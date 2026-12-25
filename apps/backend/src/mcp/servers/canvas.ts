@@ -4,6 +4,7 @@ import { and, desc, eq, schema } from "@mirrorverse/db";
 import type { WorkflowDocument } from "@mirrorverse/types";
 import { z } from "zod";
 
+import { assertDocumentModelsAllowed } from "../../features/billing/model-access";
 import type { FirstPartyServer } from "../server-host";
 
 const { workflows, workflowVersions } = schema;
@@ -36,6 +37,7 @@ async function loadAndSave(
   if (!current) throw new Error(`canvas: workflow "${workflowId}" not found`);
 
   const updatedDoc = mutate(current.document as WorkflowDocument);
+  await assertDocumentModelsAllowed(ctx.db, ctx.workspaceId, updatedDoc);
   const newVersionId = randomUUID();
   const nextVersion = current.versionNumber + 1;
   const checksum = createHash("sha256")

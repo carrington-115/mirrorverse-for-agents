@@ -8,6 +8,7 @@ export const ErrCode = {
   Conflict: "CONFLICT",
   QuotaExceeded: "QUOTA_EXCEEDED",
   PlanLimitReached: "PLAN_LIMIT_REACHED",
+  ModelNotAllowed: "MODEL_NOT_ALLOWED",
   RateLimited: "RATE_LIMITED",
   Internal: "INTERNAL",
 } as const;
@@ -21,6 +22,7 @@ const TRPC_CODE: Record<ErrCode, TRPCError["code"]> = {
   CONFLICT: "CONFLICT",
   QUOTA_EXCEEDED: "TOO_MANY_REQUESTS",
   PLAN_LIMIT_REACHED: "FORBIDDEN",
+  MODEL_NOT_ALLOWED: "FORBIDDEN",
   RATE_LIMITED: "TOO_MANY_REQUESTS",
   INTERNAL: "INTERNAL_SERVER_ERROR",
 };

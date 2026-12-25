@@ -1,6 +1,8 @@
 import { tool } from "ai";
 import { z } from "zod";
 
+import { replaceDisallowedModels } from "../../models/access";
+
 import { buildWorkflowDocument } from "./builder";
 import {
   DEFAULT_BUILDER_MODEL,
@@ -73,9 +75,15 @@ export function makeWorkflowCommitTool(deps: WorkflowCommitDeps) {
         const existing = startNewWorkflow
           ? null
           : await getLatestVersionForChat(deps.db, deps.chatId, deps.workspaceId);
-        const { document, kind } = await buildWorkflowDocument(modelId, intent, deps.onProgress, {
+        const built = await buildWorkflowDocument(modelId, intent, deps.onProgress, {
           existingDocument: existing?.document ?? null,
         });
+        const { kind } = built;
+        const { nodes, replaced } = replaceDisallowedModels(
+          built.document.nodes,
+          deps.isModelAllowed ?? (() => true),
+        );
+        const document = { ...built.document, nodes };
         const persisted = await persistWorkflow({
           db: deps.db,
           workspaceId: deps.workspaceId,
@@ -96,6 +104,11 @@ export function makeWorkflowCommitTool(deps: WorkflowCommitDeps) {
           title: document.name,
           kind,
           document,
+          ...(replaced.length > 0 && {
+            notice: `These models are not included in the user's plan and were replaced: ${replaced
+              .map((r) => `${r.modelId} with ${r.replacement} (node ${r.nodeId})`)
+              .join(", ")}. Tell the user.`,
+          }),
         };
       } catch (err) {
         const message = err instanceof Error ? err.message : String(err);

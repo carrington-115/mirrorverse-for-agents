@@ -3,6 +3,11 @@ import { describe, expect, it, vi, beforeEach, beforeAll } from "vitest";
 
 import type { WorkflowDocument } from "@mirrorverse/types";
 
+const { getActiveSubscription } = vi.hoisted(() => ({
+  getActiveSubscription: vi.fn(async () => ({ plan: { id: "free" } })),
+}));
+vi.mock("../../../features/billing/repo", () => ({ getActiveSubscription }));
+
 // Stub the DB so canvas server never needs a real database.
 const mockDoc: WorkflowDocument = {
   id: "wf-1",
@@ -66,6 +71,22 @@ describe("canvas server", () => {
         await fn(mockDb);
       },
     );
+  });
+
+  it("add_node refuses a pro model on the free plan", async () => {
+    const { canvasServer } = await import("../canvas");
+    await expect(
+      canvasServer.tools.add_node.handler(
+        {
+          workflowId,
+          nodeType: "ai.language_model",
+          params: { model: "claude-opus-4-7" },
+          position: { x: 0, y: 0 },
+        },
+        ctx,
+      ),
+    ).rejects.toThrow(/not available on the free plan/);
+    expect(mockDb.transaction).not.toHaveBeenCalled();
   });
 
   it("add_node appends a node to the document", async () => {

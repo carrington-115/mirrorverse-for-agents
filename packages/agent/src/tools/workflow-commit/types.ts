@@ -28,6 +28,7 @@ export interface WorkflowCommitDeps {
   readonly workspaceId: string;
   readonly chatId: string;
   readonly builderModel?: string;
+  readonly isModelAllowed?: (modelId: string) => boolean;
   readonly onProgress?: WorkflowCommitProgressEmitter;
 }
 
@@ -51,5 +52,7 @@ export type WorkflowCommitResult =
       readonly title: string;
       readonly kind: WorkflowKind;
       readonly document: WorkflowDocumentInput;
+      /** Something the assistant should tell the user about this workflow. */
+      readonly notice?: string;
     }
   | { readonly ok: false; readonly error: string; readonly code?: WorkflowCommitFailureCode };
