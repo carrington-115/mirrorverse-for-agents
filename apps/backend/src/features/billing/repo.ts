@@ -366,6 +366,79 @@ export async function getUsageThisPeriod(
   return rows as UsageSummaryEntry[];
 }
 
+export type CostSource = "chat" | "workflow" | "other";
+
+export interface CostSummary {
+  readonly totalCostCents: number;
+  readonly totalCredits: number;
+  readonly bySource: readonly {
+    readonly source: CostSource;
+    /** Null for usage that isn't a model call, such as voice minutes. */
+    readonly model: string | null;
+    readonly costCents: number;
+    readonly credits: number;
+  }[];
+  readonly topWorkflows: readonly {
+    readonly workflowId: string;
+    readonly name: string;
+    readonly runs: number;
+    readonly costCents: number;
+    readonly credits: number;
+  }[];
+}
+
+const TOP_WORKFLOWS_LIMIT = 10;
+
+/** What a workspace spent in a period, by source and model, highest first. */
+export async function getCostSummary(
+  db: Database,
+  workspaceId: string,
+  periodStart: Date,
+  periodEnd: Date,
+): Promise<CostSummary> {
+  const inPeriod = and(
+    eq(usageEvents.workspaceId, workspaceId),
+    gte(usageEvents.occurredAt, periodStart),
+    lte(usageEvents.occurredAt, periodEnd),
+  );
+  const costCents = sql<number>`coalesce(sum(${usageEvents.costCents}), 0)::int`;
+  const credits = sql<number>`coalesce(sum(${usageEvents.credits}), 0)::int`;
+  const source = sql<CostSource>`case
+    when ${usageEvents.runId} is not null then 'workflow'
+    when ${usageEvents.chatId} is not null then 'chat'
+    else 'other' end`;
+
+  const bySource = await db
+    .select({ source, model: usageEvents.model, costCents, credits })
+    .from(usageEvents)
+    .where(inPeriod)
+    .groupBy(source, usageEvents.model)
+    .orderBy(desc(costCents));
+
+  const topWorkflows = await db
+    .select({
+      workflowId: workflows.id,
+      name: workflows.name,
+      runs: sql<number>`count(distinct ${usageEvents.runId})::int`,
+      costCents,
+      credits,
+    })
+    .from(usageEvents)
+    .innerJoin(workflowRuns, eq(workflowRuns.id, usageEvents.runId))
+    .innerJoin(workflows, eq(workflows.id, workflowRuns.workflowId))
+    .where(inPeriod)
+    .groupBy(workflows.id, workflows.name)
+    .orderBy(desc(costCents))
+    .limit(TOP_WORKFLOWS_LIMIT);
+
+  return {
+    totalCostCents: bySource.reduce((sum, row) => sum + row.costCents, 0),
+    totalCredits: bySource.reduce((sum, row) => sum + row.credits, 0),
+    bySource,
+    topWorkflows,
+  };
+}
+
 // ─── Aggregator ───────────────────────────────────────────────────────────────
 
 export async function upsertUsagePeriodAggregates(

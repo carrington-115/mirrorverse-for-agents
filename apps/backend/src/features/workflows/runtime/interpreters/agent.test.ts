@@ -192,4 +192,14 @@ describe("interpretAgent model resolution", () => {
     );
     expect(generateText).not.toHaveBeenCalled();
   });
+
+  it("traces the call without its prompt or answer", async () => {
+    await run();
+    expect(generateText.mock.calls[0][0].experimental_telemetry).toMatchObject({
+      isEnabled: true,
+      recordInputs: false,
+      recordOutputs: false,
+      metadata: { workspaceId: "ws_1", runId: "run_1", nodeId: "agent_1" },
+    });
+  });
 });

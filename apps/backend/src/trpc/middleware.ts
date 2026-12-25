@@ -6,18 +6,18 @@ import { middleware, publicProcedure, TRPCError } from "./init";
 
 const timing = middleware(async ({ ctx, path, type, next }) => {
   const start = Date.now();
-  try {
-    const result = await next();
-    ctx.logger.info(`${type} ${path}`, { ms: Date.now() - start, ok: true });
-    return result;
-  } catch (err) {
+  // tRPC returns a failed result here; it doesn't throw.
+  const result = await next();
+  const ms = Date.now() - start;
+  if (result.ok) ctx.logger.info(`${type} ${path}`, { ms, ok: true });
+  else {
     ctx.logger.warn(`${type} ${path}`, {
-      ms: Date.now() - start,
+      ms,
       ok: false,
-      err: err instanceof Error ? err.message : String(err),
+      code: result.error.code,
     });
-    throw err;
   }
+  return result;
 });
 
 const enforceUser = middleware(({ ctx, next }) => {

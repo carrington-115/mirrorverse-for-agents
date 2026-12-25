@@ -139,6 +139,14 @@ export async function interpretAgent(
       maxOutputTokens: lmParams.maxOutputTokens ?? 1024,
       temperature: lmParams.temperature ?? 0.7,
     }),
+    experimental_telemetry: {
+      isEnabled: true,
+      functionId: "workflow-agent",
+      // Prompts here can contain workspace secrets and customer records.
+      recordInputs: false,
+      recordOutputs: false,
+      metadata: { workspaceId, runId, nodeId: node.id },
+    },
   });
 
   // Record token usage for billing.

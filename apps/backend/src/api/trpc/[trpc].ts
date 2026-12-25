@@ -1,8 +1,7 @@
 import { fetchRequestHandler } from "@trpc/server/adapters/fetch";
 
-import { env } from "@mirrorverse/env/backend";
-
 import { TRPC_ENDPOINT } from "../../config";
+import { logFailure } from "../../lib/log-failure";
 import { createContext } from "../../trpc/context";
 import { appRouter } from "../../trpc/router";
 
@@ -13,9 +12,10 @@ const handler = (req: Request) =>
     router: appRouter,
     createContext: () => createContext({ req }),
     onError({ error, path }) {
-      if (env.NODE_ENV === "development") {
-        console.error(`[trpc] ${path ?? "<no-path>"}: ${error.message}`);
-      }
+      // Expected refusals (bad input, plan limits, ...) are logged as warnings
+      // by the timing middleware.
+      if (error.code !== "INTERNAL_SERVER_ERROR") return;
+      logFailure("trpc: request failed", error, { path });
     },
   });
 

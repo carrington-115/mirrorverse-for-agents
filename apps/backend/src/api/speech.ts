@@ -1,6 +1,7 @@
 import { env } from "@mirrorverse/env/backend";
 
 import { authenticateRequest } from "../lib/auth";
+import { logFailure } from "../lib/log-failure";
 import { checkRateLimit, rateLimitedResponse } from "../lib/rate-limit";
 
 function jsonError(status: number, message: string): Response {
@@ -45,11 +46,9 @@ export async function POST(req: Request): Promise<Response> {
 
   if (!response.ok) {
     const detail = await response.text().catch(() => "");
-    if (env.NODE_ENV === "development") {
-      console.error(
-        `[speech] elevenlabs ${response.status}: ${detail.slice(0, 200)}`,
-      );
-    }
+    logFailure("speech: transcription failed", detail, {
+      status: String(response.status),
+    });
     return jsonError(502, "Transcription failed");
   }
 

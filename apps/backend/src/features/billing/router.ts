@@ -21,6 +21,7 @@ import {
   getDailyUsageAggregates,
   getDailyCreditUsage,
   listInvoices,
+  getCostSummary,
   getUsageThisPeriod,
   countRunsToday,
   countRunsThisPeriod,
@@ -199,6 +200,21 @@ export const billingRouter = router({
         }
       : null;
     return { periodStart, periodEnd, usage, bonusCredits };
+  }),
+
+  costSummary: workspaceProc.query(async ({ ctx }) => {
+    const sub = await getActiveSubscription(ctx.db, ctx.workspaceId);
+    const { periodStart, periodEnd } = getCreditPeriodBounds(
+      sub?.plan.limits,
+      sub?.subscription,
+    );
+    const summary = await getCostSummary(
+      ctx.db,
+      ctx.workspaceId,
+      periodStart,
+      periodEnd,
+    );
+    return { periodStart, periodEnd, ...summary };
   }),
 
   redeemPromoCode: workspaceProc

@@ -57,3 +57,19 @@ describe("buildWorkflowDocument usage", () => {
     expect(onUsage).toHaveBeenCalledTimes(MAX_BUILDER_ATTEMPTS);
   });
 });
+
+describe("buildWorkflowDocument tracing", () => {
+  it("traces each attempt with the caller's ids", async () => {
+    generateText.mockResolvedValue(undefined);
+    await expect(
+      buildWorkflowDocument(MODEL, "x", undefined, { traceMetadata: { chatId: "c1" } }),
+    ).rejects.toThrow();
+    const traces = generateText.mock.calls.map(([args]) => args.experimental_telemetry);
+    expect(traces).toHaveLength(MAX_BUILDER_ATTEMPTS);
+    expect(traces[0]).toMatchObject({
+      isEnabled: true,
+      functionId: "workflow-builder",
+      metadata: { chatId: "c1", attempt: 1 },
+    });
+  });
+});

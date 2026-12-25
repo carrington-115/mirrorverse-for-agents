@@ -76,6 +76,7 @@ import { NeedsAuthError, invokeComposioTool } from "../mcp/composio/dispatcher";
 import { createConnectionRequest } from "../mcp/composio/auth";
 import { runPreflightCheck } from "../mcp/composio/preflight";
 import { makeFirstPartyAiTools } from "../mcp/agent-tools";
+import { logFailure } from "../lib/log-failure";
 import { flushTracing } from "../lib/tracing";
 import { checkRateLimit, rateLimitedResponse } from "../lib/rate-limit";
 import type { Database } from "@mirrorverse/db";
@@ -86,9 +87,8 @@ async function safeAppendChatEvent(
   try {
     await appendChatEvent(...args);
   } catch (err) {
-    if (env.NODE_ENV === "development") {
-      console.error("[chat] failed to append chat_event:", err);
-    }
+    const { chatId, kind } = args[0];
+    logFailure("chat: failed to append event", err, { chatId, kind });
   }
 }
 
@@ -149,7 +149,13 @@ async function buildComposioTools(
                 workspaceId,
                 resolvedSlug,
                 callbackUrl,
-              ).catch(() => null);
+              ).catch((err: unknown) => {
+                logFailure("chat: failed to get app sign-in link", err, {
+                  workspaceId,
+                  appSlug: resolvedSlug,
+                });
+                return null;
+              });
             }
 
             if (!redirectUrl) {
@@ -211,7 +217,14 @@ async function buildIntrospectionTools(
         "List the external apps and services the user has connected to their workspace (e.g. Gmail, Slack, GitHub). Call this when the user asks what apps they have connected, or when you need to verify a connection before building a workflow.",
       inputSchema: z.object({}),
       execute: async () => {
-        const apps = await listConnectedApps(workspaceId).catch(() => []);
+        const apps = await listConnectedApps(workspaceId).catch(
+          (err: unknown) => {
+            logFailure("chat: failed to list connected apps", err, {
+              workspaceId,
+            });
+            return [];
+          },
+        );
         return { apps };
       },
     }),
@@ -221,7 +234,12 @@ async function buildIntrospectionTools(
       inputSchema: z.object({}),
       execute: async () => {
         const rows = await listWorkspaceMcpServers(db, workspaceId).catch(
-          () => [],
+          (err: unknown) => {
+            logFailure("chat: failed to list MCP servers", err, {
+              workspaceId,
+            });
+            return [];
+          },
         );
         const servers = rows.map((r) => ({
           id: r.id,
@@ -261,7 +279,12 @@ async function buildIntrospectionTools(
           ),
       }),
       execute: async ({ appSlug }) => {
-        const tools = await listComposioToolsForApp(appSlug).catch(() => []);
+        const tools = await listComposioToolsForApp(appSlug).catch(
+          (err: unknown) => {
+            logFailure("chat: failed to list app tools", err, { appSlug });
+            return [];
+          },
+        );
         return { tools };
       },
     }),
@@ -475,9 +498,7 @@ export async function POST(req: Request): Promise<Response> {
     try {
       await markChatFailed(db, chat.id);
     } catch (err) {
-      if (env.NODE_ENV === "development") {
-        console.error("[chat] failed to mark chat failed:", err);
-      }
+      logFailure("chat: failed to mark chat failed", err, { chatId: chat.id });
     }
     await safeAppendChatEvent({
       db,
@@ -571,14 +592,20 @@ export async function POST(req: Request): Promise<Response> {
   const [composioTools, workspaceWebhooks, selectedDocumentKbs] =
     await Promise.all([
       buildComposioTools(db, workspaceId, chat.id).catch((err) => {
-        if (env.NODE_ENV === "development") {
-          console.error("[chat] failed to build composio tools:", err);
-        }
+        logFailure("chat: failed to build app tools", err, { workspaceId });
         return {} as Record<string, Tool>;
       }),
-      listWorkspaceWebhooks(db, workspaceId).catch(() => []),
+      listWorkspaceWebhooks(db, workspaceId).catch((err: unknown) => {
+        logFailure("chat: failed to list webhooks", err, { workspaceId });
+        return [];
+      }),
       resolveSelectedDocumentKbs(db, workspaceId, ragDocumentIds).catch(
-        () => [] as ResolvedSelectedDocument[],
+        (err: unknown) => {
+          logFailure("chat: failed to resolve selected documents", err, {
+            workspaceId,
+          });
+          return [] as ResolvedSelectedDocument[];
+        },
       ),
     ]);
 
@@ -598,7 +625,10 @@ export async function POST(req: Request): Promise<Response> {
   const introspectionTools = await buildIntrospectionTools(
     db,
     workspaceId,
-  ).catch(() => ({}) as Record<string, Tool>);
+  ).catch((err: unknown) => {
+    logFailure("chat: failed to build first-party tools", err, { workspaceId });
+    return {} as Record<string, Tool>;
+  });
 
   const additionalTools = {
     ...firstPartyTools,
@@ -701,12 +731,12 @@ export async function POST(req: Request): Promise<Response> {
           breakdown,
         });
       } catch (err) {
-        if (env.NODE_ENV === "development") {
-          const message = err instanceof Error ? err.message : String(err);
-          console.warn(
-            `[chat] usage write skipped (${message.split("\n")[0]})`,
-          );
-        }
+        // A lost usage write is unbilled spend, so it must be visible.
+        logFailure("chat: usage write failed", err, {
+          workspaceId,
+          chatId: chat.id,
+          model,
+        });
       }
     },
     onFinish: async ({ responseMessage }) => {
@@ -722,9 +752,9 @@ export async function POST(req: Request): Promise<Response> {
         }
         await bumpLastMessageAt(db, chat.id, new Date());
       } catch (err) {
-        if (env.NODE_ENV === "development") {
-          console.error("[chat] failed to persist assistant message:", err);
-        }
+        logFailure("chat: failed to save assistant message", err, {
+          chatId: chat.id,
+        });
       }
       // Flush Langfuse spans before the serverless function terminates.
       await flushTracing();

@@ -271,6 +271,8 @@ function addUsage(
 export interface BuildWorkflowOptions {
   readonly existingDocument?: WorkflowDocumentInput | null;
   readonly onUsage?: WorkflowCommitDeps["onUsage"];
+  /** Ids attached to the trace of each builder call. */
+  readonly traceMetadata?: Readonly<Record<string, string>>;
 }
 
 export async function buildWorkflowDocument(
@@ -309,6 +311,11 @@ export async function buildWorkflowDocument(
           temperature: 0,
         }),
         stopWhen: stepCountIs(MAX_BUILDER_STEPS),
+        experimental_telemetry: {
+          isEnabled: true,
+          functionId: "workflow-builder",
+          metadata: { ...options?.traceMetadata, attempt },
+        },
         // Collected per step so an attempt that throws partway is still billed.
         onStepFinish: ({ usage }) => {
           attemptUsage = addUsage(attemptUsage, usage);

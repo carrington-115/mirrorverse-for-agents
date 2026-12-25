@@ -3,6 +3,8 @@ import { z } from "zod";
 
 import type { Database } from "@mirrorverse/db";
 
+import { logFailure } from "../../lib/log-failure";
+
 import * as repo from "./repo";
 import { searchAcrossKnowledgeBases } from "./search";
 import { knowledgeService } from "./service";
@@ -55,7 +57,13 @@ document by id.`,
     execute: async ({ query, documentId }) => {
       const knowledgeBases = await repo
         .listChatAccessibleKbsWithCounts(db, workspaceId, chatId)
-        .catch(() => []);
+        .catch((err: unknown) => {
+          logFailure("knowledge: failed to list knowledge bases", err, {
+            workspaceId,
+            chatId,
+          });
+          return [];
+        });
       return {
         ok: true,
         chatSessionId: chatId,

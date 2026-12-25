@@ -20,6 +20,7 @@ import {
 } from "../knowledge/search";
 import { KNOWLEDGE_SEARCH_TOOL_NAME } from "./compile";
 import * as repo from "./repo";
+import { logFailure } from "../../lib/log-failure";
 import { checkRateLimit, rateLimitedResponse } from "../../lib/rate-limit";
 
 type VoiceAgentRow = NonNullable<
@@ -232,7 +233,11 @@ async function handleToolCalls(
               runKnowledgeSearch(tdb, agent, args),
             ),
           };
-        } catch {
+        } catch (err) {
+          logFailure("voice: knowledge search failed", err, {
+            workspaceId: agent.workspaceId,
+            voiceAgentId: agent.id,
+          });
           return {
             toolCallId: tc.id,
             result: "I had trouble searching our records just now.",
@@ -258,6 +263,11 @@ async function handleToolCalls(
               "I&apos;m sorry, I&apos;m not able to complete that action right now because a required authorization is missing. Please try again later.",
           };
         }
+        logFailure("voice: tool call failed", err, {
+          workspaceId: agent.workspaceId,
+          voiceAgentId: agent.id,
+          tool: tc.function.name,
+        });
         return {
           toolCallId: tc.id,
           result:
