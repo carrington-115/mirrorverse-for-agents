@@ -77,6 +77,7 @@ export function makeWorkflowCommitTool(deps: WorkflowCommitDeps) {
           : await getLatestVersionForChat(deps.db, deps.chatId, deps.workspaceId);
         const built = await buildWorkflowDocument(modelId, intent, deps.onProgress, {
           existingDocument: existing?.document ?? null,
+          onUsage: deps.onUsage,
         });
         const { kind } = built;
         const { nodes, replaced } = replaceDisallowedModels(

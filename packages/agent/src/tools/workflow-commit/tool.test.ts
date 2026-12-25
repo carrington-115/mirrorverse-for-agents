@@ -47,6 +47,24 @@ beforeEach(() => {
   });
 });
 
+describe("workflow_commit usage", () => {
+  it("hands the usage callback to the builder", async () => {
+    const onUsage = vi.fn();
+    const { execute } = makeWorkflowCommitTool({
+      db: {} as Database,
+      userId: "u",
+      workspaceId: "ws",
+      chatId: "c",
+      onUsage,
+    });
+    await execute?.(
+      { summary: "s", intent: "i", startNewWorkflow: false },
+      { toolCallId: "t", messages: [] },
+    );
+    expect(buildWorkflowDocument.mock.lastCall?.[3]).toMatchObject({ onUsage });
+  });
+});
+
 describe("workflow_commit model access", () => {
   it("saves a free model in place of a pro one and says so", async () => {
     const result = await commit("free");

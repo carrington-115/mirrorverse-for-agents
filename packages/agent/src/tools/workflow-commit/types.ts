@@ -5,6 +5,7 @@ import type {
   WorkflowDocumentInput,
   WorkflowNodeInput,
 } from "../../schemas/workflow";
+import type { UsageEvent } from "../../runtime/types";
 import type { WorkflowKind } from "./constants";
 
 export interface BuilderMeta {
@@ -30,6 +31,8 @@ export interface WorkflowCommitDeps {
   readonly builderModel?: string;
   readonly isModelAllowed?: (modelId: string) => boolean;
   readonly onProgress?: WorkflowCommitProgressEmitter;
+  /** Called once per builder attempt that used tokens, including failed ones. */
+  readonly onUsage?: (event: UsageEvent) => Promise<void> | void;
 }
 
 export interface SuccessfulWorkflowCommit {
