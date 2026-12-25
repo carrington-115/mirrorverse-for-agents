@@ -10,6 +10,7 @@ import {
 import { propagateAttributes } from "@langfuse/tracing";
 
 import { breakdownStepUsage } from "../billing";
+import { buildRequestOptions } from "../models/request-options";
 import { resolveModel } from "../models/resolve";
 import { sanitizeToolCallHistory } from "../sanitize-history";
 import { MIRRORPILOT_SYSTEM_PROMPT } from "../system-prompt";
@@ -22,7 +23,6 @@ import {
   LOG_PREFIX,
 } from "./constants";
 import { makeLifecycleEmitter } from "./lifecycle";
-import { buildProviderOptions } from "./provider-options";
 import type { RunMirrorpilotDeps } from "./types";
 
 export async function runMirrorpilot(deps: RunMirrorpilotDeps): Promise<Response> {
@@ -121,10 +121,12 @@ export async function runMirrorpilot(deps: RunMirrorpilotDeps): Promise<Response
             system,
             messages: modelMessages,
             tools,
-            temperature: 0,
-            maxOutputTokens: deps.maxTokens ?? DEFAULT_MAX_TOKENS,
+            ...buildRequestOptions(modelId, {
+              maxOutputTokens: deps.maxTokens ?? DEFAULT_MAX_TOKENS,
+              temperature: 0,
+              thinking: true,
+            }),
             stopWhen: stepCountIs(deps.maxSteps ?? DEFAULT_MAX_STEPS),
-            providerOptions: buildProviderOptions(modelId),
             experimental_telemetry: {
               isEnabled: true,
               functionId: "mirrorpilot-chat",

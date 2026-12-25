@@ -4,8 +4,11 @@ type AssistantContent = Extract<ModelMessage, { role: "assistant" }>["content"];
 
 function stripToolPartsFromAssistant(content: AssistantContent): AssistantContent {
   if (typeof content === "string") return content;
-  return content.filter(
-    (p) => p.type !== "tool-call" && p.type !== "tool-result" && p.type !== "reasoning",
+  return (
+    content
+      .filter((p) => p.type !== "tool-call" && p.type !== "tool-result" && p.type !== "reasoning")
+      // OpenAI item ids point at reasoning that was just removed.
+      .map((p) => (p.type === "text" ? { type: p.type, text: p.text } : p))
   );
 }
 

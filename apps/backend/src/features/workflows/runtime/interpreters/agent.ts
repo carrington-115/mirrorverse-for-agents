@@ -9,6 +9,7 @@ import type {
 import {
   MODEL_DEFAULTS,
   breakdownStepUsage,
+  buildRequestOptions,
   resolveModel,
 } from "@mirrorverse/agent";
 
@@ -134,8 +135,10 @@ export async function interpretAgent(
     model,
     system: effectiveSystemPrompt,
     prompt: userPrompt,
-    maxOutputTokens: lmParams.maxOutputTokens ?? 1024,
-    temperature: lmParams.temperature ?? 0.7,
+    ...buildRequestOptions(lmParams.model, {
+      maxOutputTokens: lmParams.maxOutputTokens ?? 1024,
+      temperature: lmParams.temperature ?? 0.7,
+    }),
   });
 
   // Record token usage for billing.

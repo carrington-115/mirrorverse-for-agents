@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 
 import { breakdownStepUsage } from "../billing";
-import { buildProviderOptions } from "../runtime/provider-options";
 
 import {
   ACTIVE_MODELS,
@@ -33,9 +32,9 @@ describe("registry invariants", () => {
     for (const id of Object.values(MODEL_DEFAULTS)) expect(isSupportedModel(id), id).toBe(true);
   });
 
-  it("keeps defaults that land in user documents on the free tier", () => {
-    const { chat, agentNode, voiceAgent } = MODEL_DEFAULTS;
-    for (const id of [chat, agentNode, voiceAgent]) expect(isProOnlyModel(id), id).toBe(false);
+  it("keeps every default a workspace can run on the free tier", () => {
+    const { vision: _internal, ...defaults } = MODEL_DEFAULTS;
+    for (const id of Object.values(defaults)) expect(isProOnlyModel(id), id).toBe(false);
   });
 
   it("offers the default chat and voice models in their pickers", () => {
@@ -72,14 +71,5 @@ describe("consumers", () => {
   it("never bills an unknown model at another model's price", () => {
     const usage = { inputTokens: 10, outputTokens: 10, totalTokens: 20 };
     expect(() => breakdownStepUsage(usage as never, "claude-haiku-9")).toThrow(UnknownModelError);
-  });
-
-  it("sends each Anthropic model the thinking form it accepts", () => {
-    const type = (id: string) => buildProviderOptions(id)?.anthropic.thinking.type;
-    expect(type("claude-haiku-5-5")).toBe("adaptive");
-    expect(type("claude-sonnet-5-5")).toBe("adaptive");
-    expect(type("claude-opus-4-5")).toBe("enabled");
-    expect(type("claude-haiku-4-5")).toBe("enabled");
-    expect(buildProviderOptions("gpt-5-nano")).toBeUndefined();
   });
 });

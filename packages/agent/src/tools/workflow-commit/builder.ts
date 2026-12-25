@@ -2,6 +2,7 @@ import { generateText, stepCountIs, tool, type LanguageModelUsage } from "ai";
 import { z } from "zod";
 
 import { breakdownStepUsage } from "../../billing";
+import { buildRequestOptions } from "../../models/request-options";
 import { resolveModel } from "../../models/resolve";
 import {
   jsonObject,
@@ -14,7 +15,12 @@ import {
 import { WORKFLOW_DOCUMENT_BUILDER_PROMPT } from "../../system-prompt";
 import { summarizeZodIssues } from "../_shared/zod-errors";
 
-import { MAX_BUILDER_ATTEMPTS, MAX_BUILDER_STEPS, MAX_TITLE_LENGTH } from "./constants";
+import {
+  MAX_BUILDER_ATTEMPTS,
+  MAX_BUILDER_OUTPUT_TOKENS,
+  MAX_BUILDER_STEPS,
+  MAX_TITLE_LENGTH,
+} from "./constants";
 import type { BuilderState, WorkflowCommitDeps, WorkflowCommitProgressEmitter } from "./types";
 import type { WorkflowKind } from "./constants";
 
@@ -298,7 +304,10 @@ export async function buildWorkflowDocument(
         system: WORKFLOW_DOCUMENT_BUILDER_PROMPT,
         prompt: intent + editContext + repairContext,
         tools: makeBuilderTools(state, onProgress),
-        temperature: 0,
+        ...buildRequestOptions(modelId, {
+          maxOutputTokens: MAX_BUILDER_OUTPUT_TOKENS,
+          temperature: 0,
+        }),
         stopWhen: stepCountIs(MAX_BUILDER_STEPS),
         // Collected per step so an attempt that throws partway is still billed.
         onStepFinish: ({ usage }) => {
