@@ -1,7 +1,9 @@
 import type { LanguageModelUsage } from "ai";
 
+import { getModelPrice } from "../models/registry";
+
 import { microcentsToCredits } from "./credits";
-import { getModelPrice, microcentsToCents, tokensToCents } from "./pricing";
+import { microcentsToCents, tokensToCents } from "./pricing";
 
 export type AgentUsageKind =
   | "llm_input"

@@ -3,6 +3,10 @@ import tseslint from "typescript-eslint";
 import unicorn from "eslint-plugin-unicorn";
 import unusedImports from "eslint-plugin-unused-imports";
 
+const MODEL_ID_PATTERN = "/\\b(claude-(opus|sonnet|haiku|fable|\\d)|gpt-\\d)/";
+const MODEL_ID_MESSAGE =
+  "Don't hardcode model ids. Read them from the registry (packages/agent/src/models/registry.ts).";
+
 /** @type {import("eslint").Linter.Config[]} */
 export const baseConfig = [
   js.configs.recommended,
@@ -37,7 +41,20 @@ export const baseConfig = [
 
       // Off — existing app code uses `any` extensively; tighten in a later sweep.
       "@typescript-eslint/no-explicit-any": "off",
+
+      // Model ids live only in the registry, so pickers, plan checks and
+      // pricing can't drift apart.
+      "no-restricted-syntax": [
+        "error",
+        { selector: `Literal[value=${MODEL_ID_PATTERN}]`, message: MODEL_ID_MESSAGE },
+        { selector: `TemplateElement[value.raw=${MODEL_ID_PATTERN}]`, message: MODEL_ID_MESSAGE },
+      ],
     },
+  },
+  {
+    // Tests may name specific models.
+    files: ["**/*.test.{ts,tsx}"],
+    rules: { "no-restricted-syntax": "off" },
   },
   {
     ignores: [

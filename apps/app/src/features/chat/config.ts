@@ -1,95 +1,42 @@
+import { ACTIVE_MODELS, MODEL_DEFAULTS, type ActiveModelId } from "@mirrorverse/agent/models";
+
 export type ModelOption = {
-  readonly id: string;
+  readonly id: ActiveModelId;
   readonly name: string;
   readonly chef: string;
   readonly chefSlug: string;
   readonly description: string;
   readonly series?: string;
-  readonly pro?: boolean;
+  readonly pro: boolean;
 };
 
-export const CHAT_MODELS = [
-  {
-    id: "claude-haiku-5-5",
-    name: "Claude Haiku 5.5",
-    chef: "Anthropic",
-    chefSlug: "anthropic",
-    description: "Fastest and cheapest Claude for high-volume tool executions",
-  },
-  {
-    id: "claude-sonnet-5-5",
-    name: "Claude Sonnet 5.5",
-    chef: "Anthropic",
-    chefSlug: "anthropic",
-    description: "Balanced reasoning with reliable multi-step tool use",
-  },
-  {
-    id: "claude-opus-4-8",
-    name: "Claude Opus 4.8",
-    chef: "Anthropic",
-    chefSlug: "anthropic",
-    description: "Powerful agentic model for demanding workflows",
-    pro: true,
-  },
-  {
-    id: "claude-opus-5-5",
-    name: "Claude Opus 5.5",
-    chef: "Anthropic",
-    chefSlug: "anthropic",
-    description: "Latest Opus for deep reasoning and complex automation",
-    pro: true,
-  },
-  {
-    id: "claude-fable-5-1",
-    name: "Claude Fable 5.1",
-    chef: "Anthropic",
-    chefSlug: "anthropic",
-    description: "Most capable Claude for the hardest agentic work",
-    pro: true,
-  },
-  {
-    id: "gpt-5-nano",
-    name: "GPT-5 nano",
-    chef: "OpenAI",
-    chefSlug: "openai",
-    description: "Cheapest tier for short, low-stakes turns",
-  },
-  {
-    id: "gpt-6-luna",
-    name: "GPT-6 Luna",
-    chef: "OpenAI",
-    chefSlug: "openai",
-    description: "Low-cost GPT-6 with solid tool-use reliability",
-  },
-  {
-    id: "gpt-6-sol",
-    name: "GPT-6 Sol",
-    chef: "OpenAI",
-    chefSlug: "openai",
-    description: "Balanced GPT-6 for everyday reasoning and planning",
-    pro: true,
-  },
-  {
-    id: "gpt-6.1-sol",
-    name: "GPT-6.1 Sol",
-    chef: "OpenAI",
-    chefSlug: "openai",
-    description: "Updated GPT-6 Sol with stronger agentic performance",
-    pro: true,
-  },
-  {
-    id: "gpt-6-astra",
-    name: "GPT-6 Astra",
-    chef: "OpenAI",
-    chefSlug: "openai",
-    description: "Flagship GPT-6 for the hardest reasoning and planning",
-    pro: true,
-  },
-] as const satisfies readonly ModelOption[];
+const PROVIDER_LABEL = { anthropic: "Anthropic", openai: "OpenAI" } as const;
 
-// Cheapest model in the picker. ~$0.05 / 1M input, ~$0.40 / 1M output —
-// roughly 20× cheaper than Haiku for the same orchestration role.
-export const DEFAULT_CHAT_MODEL: ModelOption["id"] = "gpt-5-nano";
+// Keys must be literal ids: the type makes this a compile error when a picker
+// model is added to the registry without a description.
+const MODEL_DESCRIPTIONS: Record<ActiveModelId, string> = {
+  "claude-haiku-5-5": "Fastest and cheapest Claude for high-volume tool executions",
+  "claude-sonnet-5-5": "Balanced reasoning with reliable multi-step tool use",
+  "claude-opus-4-8": "Powerful agentic model for demanding workflows",
+  "claude-opus-5-5": "Latest Opus for deep reasoning and complex automation",
+  "claude-fable-5-1": "Most capable Claude for the hardest agentic work",
+  "gpt-5-nano": "Cheapest tier for short, low-stakes turns",
+  "gpt-6-luna": "Low-cost GPT-6 with solid tool-use reliability",
+  "gpt-6-sol": "Balanced GPT-6 for everyday reasoning and planning",
+  "gpt-6.1-sol": "Updated GPT-6 Sol with stronger agentic performance",
+  "gpt-6-astra": "Flagship GPT-6 for the hardest reasoning and planning",
+};
+
+export const CHAT_MODELS: readonly ModelOption[] = ACTIVE_MODELS.map((model) => ({
+  id: model.id,
+  name: model.name,
+  chef: PROVIDER_LABEL[model.provider],
+  chefSlug: model.provider,
+  description: MODEL_DESCRIPTIONS[model.id],
+  pro: model.tier === "pro",
+}));
+
+export const DEFAULT_CHAT_MODEL: ModelOption["id"] = MODEL_DEFAULTS.chat;
 
 export type ChatStarter = {
   readonly title: string;

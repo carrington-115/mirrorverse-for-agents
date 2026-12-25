@@ -1,5 +1,7 @@
 import type { WorkflowStatus } from "@mirrorverse/types";
 
+import { MODEL_DEFAULTS } from "../../models/registry";
+
 export const WORKFLOW_COMMIT_TOOL_NAME = "workflow_commit";
 
 export const LOG_PREFIX = "[workflow_commit]";
@@ -11,7 +13,7 @@ export type WorkflowKind = (typeof WORKFLOW_KINDS)[number];
 export const MAX_BUILDER_ATTEMPTS = 3;
 export const MAX_BUILDER_STEPS = 80;
 
-export const DEFAULT_BUILDER_MODEL = "claude-sonnet-4-6";
+export const DEFAULT_BUILDER_MODEL = MODEL_DEFAULTS.builder;
 
 export const INITIAL_WORKFLOW_STATUS: WorkflowStatus = "draft";
 export const INITIAL_VERSION_NUMBER = 1;

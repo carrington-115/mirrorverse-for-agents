@@ -1,10 +1,9 @@
-import { ANTHROPIC_OPUS_PREFIX } from "../models/constants";
-import { providerForModel } from "../models/resolve";
+import { getModel } from "../models/registry";
 
 import { ANTHROPIC_ADAPTIVE_THINKING_EFFORT, ANTHROPIC_THINKING_BUDGET_TOKENS } from "./constants";
 
 export function buildProviderOptions(modelId: string) {
-  const provider = providerForModel(modelId);
+  const { provider, thinking } = getModel(modelId);
   if (provider !== "anthropic") return undefined;
 
   // Thinking is enabled so the model's real reasoning surfaces in the
@@ -13,20 +12,21 @@ export function buildProviderOptions(modelId: string) {
   // tool_use ordering stays valid (prior-turn reasoning is stripped from
   // history in sanitize-history, so this only affects the in-flight turn).
   //
-  // Opus 4.7 dropped the legacy `thinking: { type: "enabled", budget_tokens }`
-  // API; it requires adaptive thinking plus `output_config.effort` instead.
-  // Older Anthropic models (Sonnet 4.6, Haiku 4.5) still use the token budget.
-  const thinkingOptions = modelId.startsWith(ANTHROPIC_OPUS_PREFIX)
-    ? {
-        thinking: { type: "adaptive", display: "summarized" as const },
-        effort: ANTHROPIC_ADAPTIVE_THINKING_EFFORT,
-      }
-    : {
-        thinking: {
-          type: "enabled" as const,
-          budgetTokens: ANTHROPIC_THINKING_BUDGET_TOKENS,
-        },
-      };
+  // Models from Opus 4.7 on reject the legacy `enabled` + `budget_tokens` form
+  // and the 4.5 generation rejects `adaptive`, so the registry records which
+  // form each model takes.
+  const thinkingOptions =
+    thinking === "adaptive"
+      ? {
+          thinking: { type: "adaptive", display: "summarized" as const },
+          effort: ANTHROPIC_ADAPTIVE_THINKING_EFFORT,
+        }
+      : {
+          thinking: {
+            type: "enabled" as const,
+            budgetTokens: ANTHROPIC_THINKING_BUDGET_TOKENS,
+          },
+        };
 
   return {
     anthropic: {

@@ -9,6 +9,7 @@ import {
   sql,
   type Database,
 } from "@mirrorverse/db";
+import { MODEL_DEFAULTS } from "@mirrorverse/agent";
 import type {
   ChatEventKind,
   ChatEventPayload,
@@ -43,7 +44,7 @@ export async function ensureChat(db: Database, args: EnsureChatArgs) {
       purpose: "generate_workflow",
       status: "active",
       title: args.title ?? null,
-      model: "claude-opus-4-7",
+      model: MODEL_DEFAULTS.chat,
       cost: ZERO_COST,
     })
     .onConflictDoNothing()

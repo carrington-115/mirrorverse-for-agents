@@ -8,6 +8,7 @@ import { openai } from "@ai-sdk/openai";
 import mammoth from "mammoth";
 import * as XLSX from "xlsx";
 import {
+  MODEL_DEFAULTS,
   centsToCredits,
   getEmbeddingPricePerMillionTokens,
   microcentsToCents,
@@ -225,7 +226,7 @@ const OFFICE_XLSX =
   "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 
 // Vision model used to OCR/transcribe images into embeddable text.
-const VISION_MODEL = openai("gpt-4o-mini");
+const VISION_MODEL = openai(MODEL_DEFAULTS.vision);
 
 async function fetchBuffer(url: string): Promise<Buffer> {
   const resp = await fetch(url, {

@@ -3,6 +3,7 @@ import {
   DEFAULT_CHAT_LIMITS,
   describeChatLimitBreach,
   generateChatTitle,
+  MODEL_DEFAULTS,
   isProOnlyModel,
   isSupportedModel,
   runMirrorpilot,
@@ -542,7 +543,9 @@ export async function POST(req: Request): Promise<Response> {
   }
 
   const runId = randomUUID();
-  const modelForRun = requestedModel ?? chat.model;
+  const modelForRun =
+    requestedModel ??
+    (isSupportedModel(chat.model) ? chat.model : MODEL_DEFAULTS.chat);
   const requestedBuilderModel =
     typeof body.builderModel === "string" && isSupportedModel(body.builderModel)
       ? body.builderModel

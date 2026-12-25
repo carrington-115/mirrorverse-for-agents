@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { WorkflowDocument, WorkflowNode } from "@mirrorverse/types";
 
 // agent.ts imports @mirrorverse/db (env-validating at module load) and the
@@ -14,7 +14,18 @@ vi.mock("../../../knowledge/search", () => ({
   searchAcrossKnowledgeBases: vi.fn(),
 }));
 
-import { findSlotNode } from "./agent";
+const { generateText } = vi.hoisted(() => ({ generateText: vi.fn() }));
+vi.mock("ai", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("ai")>()),
+  generateText,
+}));
+
+import type { Database } from "@mirrorverse/db";
+import { MODEL_DEFAULTS } from "@mirrorverse/agent";
+
+import { CostTracker } from "../cost-tracker";
+import { RunState } from "../run-state";
+import { findSlotNode, interpretAgent } from "./agent";
 
 function node(id: string, type: string): WorkflowNode {
   return { id, type, position: { x: 0, y: 0 }, params: {} };
@@ -104,5 +115,64 @@ describe("findSlotNode", () => {
     expect(findSlotNode(document, "agent_1", "ai_retriever")).toEqual(
       retriever,
     );
+  });
+});
+
+describe("interpretAgent model resolution", () => {
+  const agent = node("agent_1", "ai.agent");
+
+  function run(lmParams?: WorkflowNode["params"]) {
+    const lm: WorkflowNode = {
+      ...node("lm_1", "ai.language_model"),
+      params: lmParams ?? {},
+    };
+    const document = lmParams
+      ? doc(
+          [agent, lm],
+          [
+            {
+              from: "lm_1",
+              fromPort: "ai_languageModel",
+              to: "agent_1",
+              toPort: "ai_languageModel",
+            },
+          ],
+        )
+      : doc([agent], []);
+    return interpretAgent(
+      agent,
+      "hi",
+      new RunState(),
+      document,
+      "ws_1",
+      "run_1",
+      {} as Database,
+      new CostTracker(),
+    );
+  }
+
+  beforeEach(() => {
+    generateText
+      .mockReset()
+      .mockResolvedValue({ text: "ok", usage: undefined });
+  });
+
+  it("uses the default agent model when none is wired in", async () => {
+    await run();
+    expect(generateText.mock.calls[0][0].model).toMatchObject({
+      modelId: MODEL_DEFAULTS.agentNode,
+    });
+  });
+
+  it("takes the provider from the model id, not the node's provider field", async () => {
+    await run({ provider: "anthropic", model: "gpt-5-nano" });
+    expect(generateText.mock.calls[0][0].model.provider).toContain("openai");
+  });
+
+  it("rejects an unregistered model before calling it", async () => {
+    await expect(run({ model: "gemini-2.0-flash" })).rejects.toThrow(
+      "Unknown model id: gemini-2.0-flash",
+    );
+    expect(generateText).not.toHaveBeenCalled();
   });
 });

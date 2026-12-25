@@ -1,3 +1,5 @@
+import { MODEL_DEFAULTS } from "../models/registry";
+
 import type { WorkflowNodeInput } from "./workflow";
 
 export interface PaletteEntry {
@@ -403,7 +405,7 @@ export function defaultNodeForKind(args: DefaultNodeArgs): WorkflowNodeInput | n
         ...base,
         params: {
           provider: "anthropic",
-          model: "claude-haiku-4-5",
+          model: MODEL_DEFAULTS.agentNode,
           temperature: 0.7,
           maxOutputTokens: 1024,
         },
@@ -491,7 +493,7 @@ export function defaultNodeForKind(args: DefaultNodeArgs): WorkflowNodeInput | n
           },
           modelConnection: {
             provider: "anthropic",
-            model: "claude-haiku-4-5",
+            model: MODEL_DEFAULTS.voiceAgent,
             systemPrompt: "You are a helpful voice assistant.",
           },
           toolsEndpoint: {
