@@ -44,6 +44,7 @@ export interface RunError {
     | "rate_limited"
     | "auth_error"
     | "validation_error"
+    | "quota_exceeded"
     | "internal";
   readonly message: string;
   readonly stack: string | null;

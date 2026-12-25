@@ -12,6 +12,10 @@ import {
   sendWorkflowFailureEmail,
 } from "../../notifications/email";
 import { recordRunStarted } from "../../billing/run-limits";
+import {
+  checkRunQuota,
+  wasQuotaFailureNotifiedToday,
+} from "../../billing/run-quota";
 
 const {
   workflowRuns,
@@ -60,17 +64,25 @@ export function makeWorkflowExecuteFunction(db: Database): InngestFunction.Any {
           );
         }
 
+        // Every trigger ends up here, so this is the one place that stops an
+        // over-budget workspace from running automations.
+        const quotaError = await checkRunQuota(db, workspaceId);
+        const startedAt = new Date();
+
         const [row] = await db
           .insert(workflowRuns)
           .values({
             workspaceId,
             workflowId,
             workflowVersionId,
-            status: "running",
+            status: quotaError ? "failed" : "running",
             triggerNodeId,
             triggerKind,
             triggerPayload,
-            startedAt: new Date(),
+            startedAt,
+            finishedAt: quotaError ? startedAt : null,
+            durationMs: quotaError ? 0 : null,
+            error: quotaError,
             cost: ZERO_COST,
             inngestRunId: event.id,
           })
@@ -93,56 +105,64 @@ export function makeWorkflowExecuteFunction(db: Database): InngestFunction.Any {
           runId: row.id,
           document: version.document as WorkflowDocument,
           env,
+          quotaError,
+          // Inngest stores step results as JSON.
+          startedAt: startedAt.toISOString(),
         };
       });
 
-      const { runId, document, env } = init;
+      const { runId, document, env, quotaError, startedAt } = init;
       const costTracker = new CostTracker();
 
       // Steps 2..N: walk the graph. Each node executes as its own Inngest step.
-      const walkResult = await walkGraph(
-        document,
-        triggerNodeId,
-        triggerPayload,
-        {
-          db,
-          workspaceId,
-          runId,
-          costTracker,
-          env,
-        },
-        step,
-      ).catch((err) => ({
-        status: "failed" as const,
-        totalCost: costTracker.getTotal(),
-        error: serializeError(err, null),
-      }));
+      const walkResult = quotaError
+        ? { status: "failed" as const, totalCost: ZERO_COST, error: quotaError }
+        : await walkGraph(
+            document,
+            triggerNodeId,
+            triggerPayload,
+            {
+              db,
+              workspaceId,
+              runId,
+              costTracker,
+              env,
+            },
+            step,
+          ).catch((err) => ({
+            status: "failed" as const,
+            totalCost: costTracker.getTotal(),
+            error: serializeError(err, null),
+          }));
 
-      // Final step: write the run completion status.
-      await step.run("finish", async () => {
-        const finishedAt = new Date();
+      // Final step: write the run completion status. A blocked run was already
+      // recorded as finished in "init".
+      if (!quotaError) {
+        await step.run("finish", async () => {
+          const finishedAt = new Date();
 
-        const [startRow] = await db
-          .select({ startedAt: workflowRuns.startedAt })
-          .from(workflowRuns)
-          .where(eq(workflowRuns.id, runId))
-          .limit(1);
+          const [startRow] = await db
+            .select({ startedAt: workflowRuns.startedAt })
+            .from(workflowRuns)
+            .where(eq(workflowRuns.id, runId))
+            .limit(1);
 
-        const durationMs = startRow
-          ? finishedAt.getTime() - startRow.startedAt.getTime()
-          : null;
+          const durationMs = startRow
+            ? finishedAt.getTime() - startRow.startedAt.getTime()
+            : null;
 
-        await db
-          .update(workflowRuns)
-          .set({
-            status: walkResult.status,
-            finishedAt,
-            durationMs,
-            cost: walkResult.totalCost as CostBreakdown,
-            error: walkResult.error ?? null,
-          })
-          .where(eq(workflowRuns.id, runId));
-      });
+          await db
+            .update(workflowRuns)
+            .set({
+              status: walkResult.status,
+              finishedAt,
+              durationMs,
+              cost: walkResult.totalCost as CostBreakdown,
+              error: walkResult.error ?? null,
+            })
+            .where(eq(workflowRuns.id, runId));
+        });
+      }
 
       // Look up workspace owner for notification steps
       const owner = await step.run("resolve-owner", async () => {
@@ -175,6 +195,16 @@ export function makeWorkflowExecuteFunction(db: Database): InngestFunction.Any {
       if (owner && !owner.emailOptOut) {
         if (walkResult.status === "failed" && walkResult.error) {
           await step.run("notify-failure", async () => {
+            if (
+              quotaError &&
+              (await wasQuotaFailureNotifiedToday(
+                db,
+                workspaceId,
+                new Date(startedAt),
+              ))
+            )
+              return;
+
             const [wf] = await db
               .select({ name: workflows.name })
               .from(workflows)
