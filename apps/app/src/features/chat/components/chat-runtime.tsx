@@ -40,6 +40,7 @@ import type { SessionTriggerInfo } from "./trigger-picker";
 interface ChatRuntimeProps {
   sessionId: string;
   initialMessages: UIMessage[];
+  initialModel?: string;
   onWorkflowSelect?: (workflowId: string) => void;
   onFirstMessage?: () => void;
   onStreamFinish?: () => void;
@@ -48,17 +49,30 @@ interface ChatRuntimeProps {
 export function ChatRuntime({
   sessionId,
   initialMessages,
+  initialModel = DEFAULT_CHAT_MODEL,
   onWorkflowSelect,
   onFirstMessage,
   onStreamFinish,
 }: ChatRuntimeProps) {
   const trpc = useTRPC();
   const qc = useQueryClient();
-  const [model, setModel] = useState<string>(DEFAULT_CHAT_MODEL);
+  const [model, setModel] = useState<string>(initialModel);
   const [interruptDismissed, setInterruptDismissed] = useState(false);
   const [streamFinished, setStreamFinished] = useState(false);
   const [browseOpen, setBrowseOpen] = useState(false);
   const [webhookOpen, setWebhookOpen] = useState(false);
+
+  // The server saves the model with the next message. Update the cached chat too,
+  // so leaving and reopening it doesn't bring back the previous pick.
+  const handleModelChange = useCallback(
+    (next: string) => {
+      setModel(next);
+      qc.setQueryData(trpc.chats.get.queryKey({ chatId: sessionId }), (cached) =>
+        cached?.chat ? { ...cached, chat: { ...cached.chat, model: next } } : cached,
+      );
+    },
+    [qc, trpc.chats.get, sessionId],
+  );
 
   const transport = useMemo(() => buildChatTransport(sessionId), [sessionId]);
   const { upload: uploadFiles, isUploading } = useMirrorpilotFileUpload(sessionId);
@@ -324,7 +338,7 @@ export function ChatRuntime({
       status={isUploading ? "submitted" : status}
       onStop={stop}
       model={model}
-      onModelChange={setModel}
+      onModelChange={handleModelChange}
       onConnectApp={() => setBrowseOpen(true)}
       onConnectWebhook={() => setWebhookOpen(true)}
       planSteps={planSteps}

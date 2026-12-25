@@ -12,6 +12,8 @@ export type WorkflowKind = (typeof WORKFLOW_KINDS)[number];
 
 export const MAX_BUILDER_ATTEMPTS = 3;
 export const MAX_BUILDER_STEPS = 80;
+// Per step. Without it the SDK allows only 4096 for models it does not know.
+export const MAX_BUILDER_OUTPUT_TOKENS = 16_000;
 
 export const DEFAULT_BUILDER_MODEL = MODEL_DEFAULTS.builder;
 

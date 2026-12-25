@@ -5,6 +5,7 @@ import type { WorkflowDocument } from "@mirrorverse/types";
 import { Cron } from "croner";
 import { z } from "zod";
 
+import { assertDocumentModelsAllowed } from "../../features/billing/model-access";
 import type { FirstPartyServer } from "../server-host";
 
 const { workflows, workflowVersions } = schema;
@@ -78,6 +79,7 @@ export const scheduleServer: FirstPartyServer = {
         }
 
         const updatedDoc = { ...doc, nodes: updatedNodes };
+        await assertDocumentModelsAllowed(ctx.db, ctx.workspaceId, updatedDoc);
         const newVersionId = randomUUID();
         const nextVersion = version.versionNumber + 1;
         const checksum = createHash("sha256")

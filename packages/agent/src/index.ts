@@ -1,6 +1,7 @@
 ﻿export { runMirrorpilot } from "./runtime";
 export type { AgentLifecycleEvent, RunMirrorpilotDeps, RunMirrorpilotResult } from "./runtime";
 export { sanitizeToolCallHistory } from "./sanitize-history";
+export { buildRequestOptions } from "./models/request-options";
 export { resolveModel } from "./models/resolve";
 export {
   MODEL_DEFAULTS,
@@ -19,6 +20,8 @@ export type {
   ModelProvider,
   ModelTier,
 } from "./models/registry";
+export { isModelAllowed, listNodeModels, replaceDisallowedModels } from "./models/access";
+export type { NodeModel } from "./models/access";
 export { workflowDocumentSchema } from "./schemas/workflow";
 export type {
   WorkflowConnectionInput,

@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useChatQuery } from "@/features/chat/api/queries";
 import { contentBlocksToUIMessage } from "@/features/chat/lib/content-blocks";
+import { initialChatModel } from "@/features/chat/lib/initial-model";
 
 import { ChatRuntime } from "./chat-runtime";
 import { ChatSkeleton } from "./chat-skeleton";
@@ -99,6 +100,7 @@ export function ChatShell({ sessionId }: ChatShellProps) {
           key={sessionId}
           sessionId={sessionId}
           initialMessages={initialMessages}
+          initialModel={initialChatModel(data)}
           onWorkflowSelect={handleWorkflowSelect}
         />
       </div>

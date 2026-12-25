@@ -93,6 +93,9 @@
       "outputs": ["coverage/**"],
       "inputs": ["$TURBO_DEFAULT$", "vitest.config.*", "vitest.setup.*", "jest.config.*"]
     },
+    "smoke:models": {
+      "cache": false
+    },
     "e2e": {
       "cache": false,
       "dependsOn": ["^build"]

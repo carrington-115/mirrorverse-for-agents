@@ -69,6 +69,30 @@ describe("workflow server", () => {
     );
   });
 
+  it("commit refuses a pro model when there is no paid plan", async () => {
+    const { workflowServer } = await import("../workflow");
+    await expect(
+      workflowServer.tools.commit.handler(
+        {
+          document: {
+            ...sampleDoc,
+            nodes: [
+              {
+                id: "lm",
+                type: "ai.language_model",
+                position: { x: 0, y: 0 },
+                params: { model: "claude-opus-4-7" },
+              },
+            ],
+          },
+          summary: "s",
+        },
+        ctx,
+      ),
+    ).rejects.toThrow(/not available on the free plan/);
+    expect(mockDb.transaction).not.toHaveBeenCalled();
+  });
+
   it("commit creates a new workflow when no workflowId given", async () => {
     const { workflowServer } = await import("../workflow");
     const result = (await workflowServer.tools.commit.handler(

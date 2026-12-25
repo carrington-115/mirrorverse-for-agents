@@ -9,10 +9,12 @@ import type {
 import {
   MODEL_DEFAULTS,
   breakdownStepUsage,
+  buildRequestOptions,
   resolveModel,
 } from "@mirrorverse/agent";
 
 import { addCreditsUsed, sumCredits } from "../../../billing/credit-counter";
+import { assertModelAllowed } from "../../../billing/model-access";
 import { filterKbIdsByWorkspace } from "../../../knowledge/repo";
 import { searchAcrossKnowledgeBases } from "../../../knowledge/search";
 
@@ -80,6 +82,12 @@ export async function interpretAgent(
       1024,
   };
 
+  // Backstop for workflows saved before a downgrade: every workflow and Slack
+  // run reaches this point.
+  await assertModelAllowed(db, workspaceId, {
+    nodeId: lmNode?.id ?? node.id,
+    modelId: lmParams.model,
+  });
   // Throws on an unregistered id, before any tokens are spent.
   const model = resolveModel(lmParams.model);
   const systemPrompt = params.systemPrompt ?? "You are a helpful assistant.";
@@ -127,8 +135,10 @@ export async function interpretAgent(
     model,
     system: effectiveSystemPrompt,
     prompt: userPrompt,
-    maxOutputTokens: lmParams.maxOutputTokens ?? 1024,
-    temperature: lmParams.temperature ?? 0.7,
+    ...buildRequestOptions(lmParams.model, {
+      maxOutputTokens: lmParams.maxOutputTokens ?? 1024,
+      temperature: lmParams.temperature ?? 0.7,
+    }),
   });
 
   // Record token usage for billing.

@@ -34,6 +34,12 @@ export interface ModelEntry {
   readonly thinking: ModelThinking;
   /** Whether the API accepts a non-default temperature when thinking is off. */
   readonly supportsTemperature: boolean;
+  /** Reasons even when the request doesn't ask it to. */
+  readonly alwaysReasons?: boolean;
+  /** Which OpenAI API to call; Chat Completions when unset. */
+  readonly openaiApi?: "responses";
+  /** Set only where the limit is below what we request. */
+  readonly maxOutputTokens?: number;
   /** Offered for voice agents, which run on Vapi rather than our own runtime. */
   readonly voice?: boolean;
   readonly price: ModelPricePerMillionTokens;
@@ -49,6 +55,7 @@ export const MODEL_REGISTRY = [
     status: "active",
     thinking: "adaptive",
     supportsTemperature: false,
+    alwaysReasons: true,
     price: { input: 0.1, output: 0.5, cacheRead: 0.01, cacheWrite: 0.125 },
   },
   {
@@ -59,6 +66,7 @@ export const MODEL_REGISTRY = [
     status: "active",
     thinking: "adaptive",
     supportsTemperature: false,
+    alwaysReasons: true,
     price: { input: 2, output: 10, cacheRead: 0.1, cacheWrite: 2.5 },
   },
   {
@@ -80,6 +88,7 @@ export const MODEL_REGISTRY = [
     status: "active",
     thinking: "adaptive",
     supportsTemperature: false,
+    alwaysReasons: true,
     price: { input: 4, output: 20, cacheRead: 0.2, cacheWrite: 5 },
   },
   {
@@ -90,6 +99,7 @@ export const MODEL_REGISTRY = [
     status: "active",
     thinking: "adaptive",
     supportsTemperature: false,
+    alwaysReasons: true,
     price: { input: 10, output: 50, cacheRead: 0.25, cacheWrite: 12.5 },
   },
   {
@@ -100,6 +110,7 @@ export const MODEL_REGISTRY = [
     status: "active",
     thinking: "none",
     supportsTemperature: false,
+    alwaysReasons: true,
     price: { input: 0.05, output: 0.4, cacheRead: 0.005, cacheWrite: 0.05 },
   },
   {
@@ -110,6 +121,8 @@ export const MODEL_REGISTRY = [
     status: "active",
     thinking: "none",
     supportsTemperature: false,
+    alwaysReasons: true,
+    openaiApi: "responses",
     price: { input: 0.1, output: 0.5, cacheRead: 0.01, cacheWrite: 0.1 },
   },
   {
@@ -120,6 +133,8 @@ export const MODEL_REGISTRY = [
     status: "active",
     thinking: "none",
     supportsTemperature: false,
+    alwaysReasons: true,
+    openaiApi: "responses",
     price: { input: 2, output: 10, cacheRead: 0.2, cacheWrite: 2 },
   },
   {
@@ -130,6 +145,8 @@ export const MODEL_REGISTRY = [
     status: "active",
     thinking: "none",
     supportsTemperature: false,
+    alwaysReasons: true,
+    openaiApi: "responses",
     price: { input: 2, output: 10, cacheRead: 0.1, cacheWrite: 2 },
   },
   {
@@ -140,6 +157,8 @@ export const MODEL_REGISTRY = [
     status: "active",
     thinking: "none",
     supportsTemperature: false,
+    alwaysReasons: true,
+    openaiApi: "responses",
     price: { input: 10, output: 50, cacheRead: 1, cacheWrite: 10 },
   },
 
@@ -168,13 +187,13 @@ export const MODEL_REGISTRY = [
     price: { input: 3, output: 15, cacheRead: 0.3, cacheWrite: 3.75 },
   },
   {
-    // Also accepts adaptive thinking; the token budget is what we run today.
+    // Also accepts a token budget, but Anthropic has deprecated that form.
     id: "claude-sonnet-4-6",
     name: "Claude Sonnet 4.6",
     provider: "anthropic",
     tier: "pro",
     status: "legacy",
-    thinking: "budget",
+    thinking: "adaptive",
     supportsTemperature: true,
     voice: true,
     price: { input: 3, output: 15, cacheRead: 0.3, cacheWrite: 3.75 },
@@ -218,6 +237,7 @@ export const MODEL_REGISTRY = [
     status: "legacy",
     thinking: "none",
     supportsTemperature: false,
+    alwaysReasons: true,
     price: { input: 1.25, output: 10, cacheRead: 0.125, cacheWrite: 1.25 },
   },
   {
@@ -228,6 +248,7 @@ export const MODEL_REGISTRY = [
     status: "legacy",
     thinking: "none",
     supportsTemperature: false,
+    alwaysReasons: true,
     price: { input: 0.25, output: 2, cacheRead: 0.025, cacheWrite: 0.25 },
   },
   {
@@ -239,6 +260,7 @@ export const MODEL_REGISTRY = [
     thinking: "none",
     supportsTemperature: true,
     voice: true,
+    maxOutputTokens: 16_384,
     price: { input: 2.5, output: 10, cacheRead: 1.25, cacheWrite: 2.5 },
   },
   {
@@ -250,6 +272,7 @@ export const MODEL_REGISTRY = [
     thinking: "none",
     supportsTemperature: true,
     voice: true,
+    maxOutputTokens: 16_384,
     price: { input: 0.15, output: 0.6, cacheRead: 0.075, cacheWrite: 0.15 },
   },
 ] as const satisfies readonly ModelEntry[];
@@ -264,9 +287,9 @@ export const MODEL_DEFAULTS = {
   /** Preselected in the chat picker, and stored on chats created without a pick. */
   chat: "gpt-5-nano",
   /** Orchestrator loop when the caller passes no model. */
-  orchestrator: "claude-sonnet-4-6",
+  orchestrator: "claude-sonnet-5-5",
   /** Workflow document builder when the caller passes no model. */
-  builder: "claude-sonnet-4-6",
+  builder: "claude-sonnet-5-5",
   title: "claude-haiku-4-5",
   /** `ai.language_model` nodes, and agents with no model wired in. */
   agentNode: "claude-haiku-4-5",
