@@ -40,7 +40,6 @@ Inngest functions run against a local dev server that acts as the Inngest cloud.
 
 | Function ID              | Trigger                    | Description                                                                                                                |
 | ------------------------ | -------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| `chat.agent_loop`        | `chat/agent_loop` event    | Durable chat orchestrator with pause/resume for credential interrupts (body: issue #5)                                     |
 | `workflow.execute`       | `workflow/execute` event   | Walks a workflow graph step-by-step; concurrency-keyed by `workflowId`                                                     |
 | `workflow.cron-dispatch` | Every minute (`* * * * *`) | Polls DB for due cron workflows and fans out `workflow/execute` events                                                     |
 | `knowledge.ingest`       | `knowledge/ingest` event   | Chunks, embeds, and stores documents (PDF, URL, text, image, file). URL sources are also sent to Jina Reader (`r.jina.ai`) |

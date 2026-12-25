@@ -5,4 +5,5 @@
 export { jsonObject, workflowConnection, workflowDocumentSchema, workflowNode } from "./workflow";
 export type { WorkflowConnectionInput, WorkflowDocumentInput, WorkflowNodeInput } from "./workflow";
 export { APP_EVENT_CATALOG, PALETTE_ENTRIES, defaultNodeForKind } from "./node-defaults";
+export { inactiveNodeReason, inactiveSlotReason } from "./node-support";
 export type { AppEventApp, AppEventEntry, PaletteCategory, PaletteEntry } from "./node-defaults";

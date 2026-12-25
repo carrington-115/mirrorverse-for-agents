@@ -1,5 +1,7 @@
 import type { CSSProperties } from "react";
 
+import { inactiveSlotReason } from "@mirrorverse/agent/schemas";
+
 export interface HandleDef {
   readonly id: string;
   readonly type: "source" | "target";
@@ -69,6 +71,16 @@ const AGENT_BOTTOM_HANDLES: readonly HandleDef[] = [
     style: { left: "80%" },
   },
 ];
+
+/**
+ * Whether to draw a handle. Slots the runtime ignores are hidden, unless the
+ * workflow already connects them: hiding those would leave edges with no end.
+ */
+export function isHandleVisible(handle: HandleDef, connectedKinds: ReadonlySet<string>): boolean {
+  return (
+    inactiveSlotReason(handle.connectionKind) === null || connectedKinds.has(handle.connectionKind)
+  );
+}
 
 export function getHandlesForKind(kind: string): readonly HandleDef[] {
   switch (kind) {

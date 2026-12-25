@@ -230,7 +230,7 @@ async function buildIntrospectionTools(
     }),
     list_mcp_servers: tool({
       description:
-        "List the custom MCP servers configured in the user's workspace. Call this when the user references a custom MCP tool and you need the real server ID to include in the workflow intent.",
+        "List the custom MCP servers configured in the user's workspace. Call this when the user asks which servers they have registered. Their tools can't be used as workflow steps yet.",
       inputSchema: z.object({}),
       execute: async () => {
         const rows = await listWorkspaceMcpServers(db, workspaceId).catch(

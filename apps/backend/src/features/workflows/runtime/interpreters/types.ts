@@ -17,6 +17,10 @@ export interface InterpretResult {
   readonly logs?: RunStepLog[];
 }
 
+export function warningLog(message: string): RunStepLog {
+  return { ts: new Date(), level: "warn", message, data: null };
+}
+
 /** Context available to every interpreter. */
 export interface ExecutionContext {
   readonly db: Database;

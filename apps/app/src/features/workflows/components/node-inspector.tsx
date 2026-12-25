@@ -23,7 +23,7 @@ import { WebhookConfig } from "@/features/webhooks/components/webhook-config";
 import { useKbsQuery } from "@/features/knowledge/api/queries";
 import { useComposioAppsQuery } from "@/features/workflows/api/queries";
 import { MODEL_DEFAULTS, findModel } from "@mirrorverse/agent/models";
-import { APP_EVENT_CATALOG } from "@mirrorverse/agent/schemas";
+import { APP_EVENT_CATALOG, inactiveNodeReason } from "@mirrorverse/agent/schemas";
 import type { WorkflowNodeInput } from "@mirrorverse/agent/schemas";
 
 interface NodeInspectorProps {
@@ -1807,9 +1807,12 @@ function ToolCallForm({
         value={isComposio ? "composio" : "custom"}
         options={[
           { value: "composio", label: "Composio (connected apps)" },
-          { value: "custom", label: "Custom MCP server" },
+          // Only listed for steps that already use one; they can't run yet.
+          ...(isComposio ? [] : [{ value: "custom", label: "Custom MCP server" }]),
         ]}
-        onChange={(v) => p("mcpServerId", v === "composio" ? "composio" : "")}
+        onChange={(v) => {
+          if (v === "composio") p("mcpServerId", "composio");
+        }}
       />
       {isComposio ? (
         <>
@@ -1973,6 +1976,7 @@ export function NodeInspector({
   onUpdate,
   onClose,
 }: NodeInspectorProps) {
+  const inactiveReason = inactiveNodeReason(node);
   return (
     <div className="w-72 flex h-full shrink-0 flex-col overflow-hidden rounded-lg border border-border bg-background">
       {/* Header */}
@@ -1996,6 +2000,12 @@ export function NodeInspector({
               {err}
             </p>
           ))}
+        </div>
+      )}
+
+      {inactiveReason && (
+        <div className="mx-3 mt-3 p-2 rounded-md border border-border bg-muted/50">
+          <p className="text-[10px] text-muted-foreground">{inactiveReason}</p>
         </div>
       )}
 

@@ -221,4 +221,49 @@ describe("walkGraph", () => {
     const transformResult = stepResults.find((r) => r.nodeId === "transform_1");
     expect(transformResult?.output).toEqual({ loopItems: [1, 2] });
   });
+
+  it("logs a warning on a step the runtime only passes through", async () => {
+    const document = doc(
+      [
+        node("trigger_1", "trigger.webhook"),
+        node("reply_1", "core.respond_to_webhook"),
+      ],
+      [{ from: "trigger_1", fromPort: "main", to: "reply_1", toPort: "main" }],
+    );
+    const logs: { message: string }[][] = [];
+    const db = {
+      insert: () => ({
+        values: () => ({ onConflictDoUpdate: async () => undefined }),
+      }),
+      update: () => ({
+        set: (values: { logs: { message: string }[] }) => {
+          logs.push(values.logs);
+          return { where: async () => undefined };
+        },
+      }),
+    } as unknown as Database;
+    const step = {
+      run: async (_id: string, fn: () => unknown) => fn(),
+    } as unknown as Parameters<typeof walkGraph>[4];
+
+    const result = await walkGraph(
+      document,
+      "trigger_1",
+      {},
+      {
+        db,
+        workspaceId: "ws_1",
+        runId: "run_1",
+        costTracker: new CostTracker(),
+        env: {},
+      },
+      step,
+    );
+
+    expect(result.status).toBe("succeeded");
+    expect(logs.map((entry) => entry.map((l) => l.message))).toEqual([
+      [],
+      [expect.stringMatching(/only passes its input on/)],
+    ]);
+  });
 });
