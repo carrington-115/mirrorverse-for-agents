@@ -12,6 +12,7 @@ import {
   disableStaleEndpoints,
   listSlugsTakenByOtherWorkflows,
 } from "../webhooks/webhook-endpoints-repo";
+import { voiceService } from "../voice/service";
 import { validateDeployDocument } from "./deploy-validation";
 import * as repo from "./repo";
 import type {
@@ -33,6 +34,7 @@ interface WorkspaceCtx {
 
 interface DeployableWorkflow {
   readonly id: string;
+  readonly name: string;
   readonly kind: WorkflowKind;
 }
 
@@ -131,6 +133,11 @@ async function deploy(
     workflow.id,
     webhookNodes.map((n) => n.id),
   );
+
+  // Before the version is pinned, so a failed update leaves the old one live.
+  if (workflow.kind === "voice-agent") {
+    await voiceService.syncDeployedVersion(ctx, workflow, version);
+  }
 
   const deployed = await repo.markWorkflowDeployed(
     ctx.db,

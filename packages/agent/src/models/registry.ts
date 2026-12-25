@@ -40,8 +40,13 @@ export interface ModelEntry {
   readonly openaiApi?: "responses";
   /** Set only where the limit is below what we request. */
   readonly maxOutputTokens?: number;
-  /** Offered for voice agents, which run on Vapi rather than our own runtime. */
+  /** Offered in the voice-agent picker. Needs a `vapiId`. */
   readonly voice?: boolean;
+  /**
+   * The id Vapi's API accepts for this model. Voice agents run on Vapi rather
+   * than our own runtime; a model without one can't be used for them.
+   */
+  readonly vapiId?: string;
   readonly price: ModelPricePerMillionTokens;
 }
 
@@ -77,7 +82,6 @@ export const MODEL_REGISTRY = [
     status: "active",
     thinking: "adaptive",
     supportsTemperature: false,
-    voice: true,
     price: { input: 5, output: 25, cacheRead: 0.5, cacheWrite: 6.25 },
   },
   {
@@ -111,6 +115,7 @@ export const MODEL_REGISTRY = [
     thinking: "none",
     supportsTemperature: false,
     alwaysReasons: true,
+    vapiId: "gpt-5-nano",
     price: { input: 0.05, output: 0.4, cacheRead: 0.005, cacheWrite: 0.05 },
   },
   {
@@ -173,6 +178,7 @@ export const MODEL_REGISTRY = [
     thinking: "budget",
     supportsTemperature: true,
     voice: true,
+    vapiId: "claude-haiku-4-5-20251001",
     price: { input: 1, output: 5, cacheRead: 0.1, cacheWrite: 1.25 },
   },
   {
@@ -196,6 +202,7 @@ export const MODEL_REGISTRY = [
     thinking: "adaptive",
     supportsTemperature: true,
     voice: true,
+    vapiId: "claude-sonnet-4-6",
     price: { input: 3, output: 15, cacheRead: 0.3, cacheWrite: 3.75 },
   },
   {
@@ -206,6 +213,7 @@ export const MODEL_REGISTRY = [
     status: "legacy",
     thinking: "budget",
     supportsTemperature: true,
+    vapiId: "claude-opus-4-5-20251101",
     price: { input: 5, output: 25, cacheRead: 0.5, cacheWrite: 6.25 },
   },
   {
@@ -216,6 +224,8 @@ export const MODEL_REGISTRY = [
     status: "legacy",
     thinking: "adaptive",
     supportsTemperature: true,
+    voice: true,
+    vapiId: "claude-opus-4-6",
     price: { input: 5, output: 25, cacheRead: 0.5, cacheWrite: 6.25 },
   },
   {
@@ -226,7 +236,6 @@ export const MODEL_REGISTRY = [
     status: "legacy",
     thinking: "adaptive",
     supportsTemperature: false,
-    voice: true,
     price: { input: 5, output: 25, cacheRead: 0.5, cacheWrite: 6.25 },
   },
   {
@@ -238,6 +247,7 @@ export const MODEL_REGISTRY = [
     thinking: "none",
     supportsTemperature: false,
     alwaysReasons: true,
+    vapiId: "gpt-5",
     price: { input: 1.25, output: 10, cacheRead: 0.125, cacheWrite: 1.25 },
   },
   {
@@ -249,6 +259,7 @@ export const MODEL_REGISTRY = [
     thinking: "none",
     supportsTemperature: false,
     alwaysReasons: true,
+    vapiId: "gpt-5-mini",
     price: { input: 0.25, output: 2, cacheRead: 0.025, cacheWrite: 0.25 },
   },
   {
@@ -259,8 +270,9 @@ export const MODEL_REGISTRY = [
     status: "legacy",
     thinking: "none",
     supportsTemperature: true,
-    voice: true,
     maxOutputTokens: 16_384,
+    voice: true,
+    vapiId: "gpt-4o",
     price: { input: 2.5, output: 10, cacheRead: 1.25, cacheWrite: 2.5 },
   },
   {
@@ -271,8 +283,9 @@ export const MODEL_REGISTRY = [
     status: "legacy",
     thinking: "none",
     supportsTemperature: true,
-    voice: true,
     maxOutputTokens: 16_384,
+    voice: true,
+    vapiId: "gpt-4o-mini",
     price: { input: 0.15, output: 0.6, cacheRead: 0.075, cacheWrite: 0.15 },
   },
 ] as const satisfies readonly ModelEntry[];

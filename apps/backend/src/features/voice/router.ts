@@ -1,11 +1,5 @@
 import { router } from "../../trpc/init";
 import { workspaceProc } from "../../trpc/middleware";
-import { appError, ErrCode } from "../../lib/errors";
-import {
-  countPhoneNumbers,
-  countVoiceAgents,
-  getActiveSubscription,
-} from "../billing/repo";
 
 import {
   activateVoiceInput,
@@ -33,23 +27,12 @@ export const voiceRouter = router({
 
   buyNumber: workspaceProc
     .input(buyNumberInput)
-    .mutation(async ({ ctx, input }) => {
-      const sub = await getActiveSubscription(ctx.db, ctx.workspaceId);
-      const limit = sub?.plan.limits.maxPhoneNumbers ?? null;
-      if (limit !== null) {
-        const used = await countPhoneNumbers(ctx.db, ctx.workspaceId);
-        if (used >= limit) {
-          throw appError(
-            ErrCode.PlanLimitReached,
-            "Phone number limit reached. Please upgrade your plan.",
-          );
-        }
-      }
-      return voiceService.buyNumber(
+    .mutation(({ ctx, input }) =>
+      voiceService.buyNumber(
         { db: ctx.db, workspaceId: ctx.workspaceId, userId: ctx.user.id },
         input,
-      );
-    }),
+      ),
+    ),
 
   listNumbers: workspaceProc.query(({ ctx }) =>
     voiceService.listNumbers({
@@ -72,29 +55,12 @@ export const voiceRouter = router({
 
   activate: workspaceProc
     .input(activateVoiceInput)
-    .mutation(async ({ ctx, input }) => {
-      const sub = await getActiveSubscription(ctx.db, ctx.workspaceId);
-      if (sub?.plan.features.voiceAgents === false) {
-        throw appError(
-          ErrCode.PlanLimitReached,
-          "Voice agents are not available on your current plan. Please upgrade.",
-        );
-      }
-      const agentLimit = sub?.plan.limits.maxVoiceAgents ?? null;
-      if (agentLimit !== null) {
-        const used = await countVoiceAgents(ctx.db, ctx.workspaceId);
-        if (used >= agentLimit) {
-          throw appError(
-            ErrCode.PlanLimitReached,
-            "Voice agent limit reached. Please upgrade your plan.",
-          );
-        }
-      }
-      return voiceService.activate(
+    .mutation(({ ctx, input }) =>
+      voiceService.activate(
         { db: ctx.db, workspaceId: ctx.workspaceId, userId: ctx.user.id },
         input,
-      );
-    }),
+      ),
+    ),
 
   deactivate: workspaceProc
     .input(deactivateVoiceInput)

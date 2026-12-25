@@ -1,6 +1,8 @@
 import type { ElevenLabsVoiceMode, VoiceAgentNode } from "@mirrorverse/types";
 import type { Vapi } from "@vapi-ai/server-sdk";
 
+import { resolveVapiModel } from "./vapi-model";
+
 // Name of the first-party RAG tool. The compiler emits it with this name and
 // the voice webhook dispatches it by this name, so the two must agree.
 export const KNOWLEDGE_SEARCH_TOOL_NAME = "knowledge_search";
@@ -105,10 +107,10 @@ export function compileToVapiAssistant(
   }
 
   const modelPayload = {
-    provider: node.modelConnection.provider,
-    model: node.modelConnection.model,
+    ...resolveVapiModel(node.modelConnection.model),
     messages: [{ role: "system" as const, content: systemPrompt }],
-    ...(tools.length > 0 ? { tools } : {}),
+    // Always sent, so updating an assistant clears tools that were removed.
+    tools,
   } as Vapi.CreateAssistantDtoModel;
 
   const modeSettings =

@@ -90,6 +90,13 @@ export async function listPhoneNumbers(db: Database, workspaceId: string) {
     .orderBy(desc(phoneNumbers.createdAt));
 }
 
+export async function listNumbersForAgent(db: Database, voiceAgentId: string) {
+  return db
+    .select()
+    .from(phoneNumbers)
+    .where(eq(phoneNumbers.voiceAgentId, voiceAgentId));
+}
+
 export async function insertPhoneNumber(
   db: Database,
   values: typeof phoneNumbers.$inferInsert,

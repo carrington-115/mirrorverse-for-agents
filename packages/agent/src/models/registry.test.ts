@@ -41,6 +41,10 @@ describe("registry invariants", () => {
     expect(ACTIVE_MODELS.some((m) => m.id === MODEL_DEFAULTS.chat)).toBe(true);
     expect(VOICE_MODELS.some((m) => m.id === MODEL_DEFAULTS.voiceAgent)).toBe(true);
   });
+
+  it("offers only voice models that Vapi can run", () => {
+    for (const { id, vapiId } of VOICE_MODELS) expect(vapiId, id).toBeTruthy();
+  });
 });
 
 describe("lookups", () => {

@@ -1,4 +1,4 @@
-import { VapiClient } from "@vapi-ai/server-sdk";
+import { VapiClient, VapiError } from "@vapi-ai/server-sdk";
 import type { Vapi } from "@vapi-ai/server-sdk";
 
 import { env } from "@mirrorverse/env/backend";
@@ -19,9 +19,33 @@ export async function createAssistant(
   return { id: result.id };
 }
 
+function isNotFound(err: unknown): boolean {
+  return err instanceof VapiError && err.statusCode === 404;
+}
+
+/** Updates an assistant in place. Returns false if Vapi no longer has it. */
+export async function updateAssistant(
+  id: string,
+  payload: VapiAssistantPayload,
+): Promise<boolean> {
+  const client = getClient();
+  try {
+    await client.assistants.update({ ...payload, id });
+    return true;
+  } catch (err) {
+    if (isNotFound(err)) return false;
+    throw err;
+  }
+}
+
+/** Deletes an assistant. One that is already gone counts as deleted. */
 export async function deleteAssistant(id: string): Promise<void> {
   const client = getClient();
-  await client.assistants.delete({ id });
+  try {
+    await client.assistants.delete({ id });
+  } catch (err) {
+    if (!isNotFound(err)) throw err;
+  }
 }
 
 export async function importTwilioNumber(
